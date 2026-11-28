@@ -34,6 +34,21 @@ module.exports=function(db,options={}){
  AND c.latitud BETWEEN -90 AND 90 AND c.longitud BETWEEN -180 AND 180
  AND EXISTS(SELECT 1 FROM distribucion.pedidos p WHERE p.empresa_id=l.empresa_id AND p.reparto_id=l.reparto_id AND p.codigo_cliente=l.codigo_cliente)`;
  async function enlace(token){if(!valido(token))throw fail('El seguimiento no está disponible o ya finalizó.',410);await preparar();const d=(await db.query(detalle,[hash(token)])).rows[0];if(!d||d.finalizada||d.caja_cerrada)throw fail('El seguimiento no está disponible o ya finalizó.',410);return d;}
+ async function crearEnlace({empresaId,repartoId,codigoCliente,actorId}){
+  await preparar();
+  const token=crypto.randomBytes(32).toString('base64url');
+  const d=await db.query(`INSERT INTO distribucion.seguimiento_cliente_enlaces(token_hash,empresa_id,reparto_id,codigo_cliente,vehiculo_id,conductor_id,actor_id,expira)
+ SELECT $1,r.empresa_id,r.id,$3,r.principal_id,r.conductor_id,$4,LEAST(now()+interval '6 hours',(((now() AT TIME ZONE 'America/Argentina/Buenos_Aires')::date+1)::timestamp AT TIME ZONE 'America/Argentina/Buenos_Aires'))
+ FROM distribucion.repartos r JOIN distribucion.empresas e ON e.id=r.empresa_id AND e.activo JOIN distribucion.vehiculos v ON v.empresa_id=r.empresa_id AND v.id=r.principal_id AND v.activo JOIN distribucion.miembros m ON m.empresa_id=r.empresa_id AND m.id=r.conductor_id AND m.activo
+ JOIN distribucion.clientes dc ON dc.empresa_id=r.empresa_id AND dc.codigo=$3 JOIN public.clientes c ON c.id=dc.cliente_id AND c.deleted_at IS NULL
+ WHERE r.empresa_id=$2 AND r.id=$5 AND r.fecha=(now() AT TIME ZONE 'America/Argentina/Buenos_Aires')::date AND c.latitud BETWEEN -90 AND 90 AND c.longitud BETWEEN -180 AND 180
+ AND EXISTS(SELECT 1 FROM distribucion.pedidos p WHERE p.empresa_id=r.empresa_id AND p.reparto_id=r.id AND p.codigo_cliente=$3)
+ AND NOT EXISTS(SELECT 1 FROM distribucion.rendicion_entregas re WHERE re.empresa_id=r.empresa_id AND re.reparto_id=r.id AND re.codigo_cliente=$3)
+ AND NOT EXISTS(SELECT 1 FROM distribucion.cierres_caja_conductor cc WHERE cc.empresa_id=r.empresa_id AND cc.conductor_id=r.conductor_id AND cc.fecha=r.fecha)
+ RETURNING expira`,[hash(token),empresaId,codigoCliente,actorId,repartoId]);
+  if(!d.rowCount)throw fail('Esta entrega no está disponible para seguimiento.',409);
+  return {url:BASE+token,token,expira:d.rows[0].expira};
+ }
  const intentos=new Map();
  publicRouter.get('/seguimiento-cliente',(q,s,n)=>{const key=q.ip||'desconocido',ahora=Date.now(),v=intentos.get(key);if(v&&v.hasta>ahora){if(++v.n>120)return s.status(429).set({'Cache-Control':'no-store','Retry-After':'60'}).json({error:'Esperá un minuto antes de volver a consultar.'});}else intentos.set(key,{n:1,hasta:ahora+60000});if(intentos.size>10000){for(const [k,v]of intentos)if(v.hasta<ahora)intentos.delete(k);if(intentos.size>10000)intentos.delete(intentos.keys().next().value);}n();},wrap(async(q,s)=>{
   s.set({'Cache-Control':'no-store, private','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex, nofollow','X-Content-Type-Options':'nosniff'});
@@ -51,20 +66,10 @@ module.exports=function(db,options={}){
  }));
  officeRouter.post('/avisos-clientes/seguimiento',oficina,wrap(async(q,s)=>{
   const b=q.body||{};if(!uuid(b.reparto_id)||typeof b.codigo_cliente!=='string'||!b.codigo_cliente||b.codigo_cliente.length>80)throw fail('Elegí un despacho y cliente de hoy.');await preparar();
-  const token=crypto.randomBytes(32).toString('base64url');
-  const d=await db.query(`INSERT INTO distribucion.seguimiento_cliente_enlaces(token_hash,empresa_id,reparto_id,codigo_cliente,vehiculo_id,conductor_id,actor_id,expira)
- SELECT $1,r.empresa_id,r.id,$3,r.principal_id,r.conductor_id,$4,LEAST(now()+interval '6 hours',(((now() AT TIME ZONE 'America/Argentina/Buenos_Aires')::date+1)::timestamp AT TIME ZONE 'America/Argentina/Buenos_Aires'))
- FROM distribucion.repartos r JOIN distribucion.empresas e ON e.id=r.empresa_id AND e.activo JOIN distribucion.vehiculos v ON v.empresa_id=r.empresa_id AND v.id=r.principal_id AND v.activo JOIN distribucion.miembros m ON m.empresa_id=r.empresa_id AND m.id=r.conductor_id AND m.activo
- JOIN distribucion.clientes dc ON dc.empresa_id=r.empresa_id AND dc.codigo=$3 JOIN public.clientes c ON c.id=dc.cliente_id AND c.deleted_at IS NULL
- WHERE r.empresa_id=$2 AND r.id=$5 AND r.fecha=(now() AT TIME ZONE 'America/Argentina/Buenos_Aires')::date AND c.latitud BETWEEN -90 AND 90 AND c.longitud BETWEEN -180 AND 180
- AND EXISTS(SELECT 1 FROM distribucion.pedidos p WHERE p.empresa_id=r.empresa_id AND p.reparto_id=r.id AND p.codigo_cliente=$3)
- AND NOT EXISTS(SELECT 1 FROM distribucion.rendicion_entregas re WHERE re.empresa_id=r.empresa_id AND re.reparto_id=r.id AND re.codigo_cliente=$3)
- AND NOT EXISTS(SELECT 1 FROM distribucion.cierres_caja_conductor cc WHERE cc.empresa_id=r.empresa_id AND cc.conductor_id=r.conductor_id AND cc.fecha=r.fecha)
- RETURNING expira`,[hash(token),q.actor.empresa_id,b.codigo_cliente,q.actor.id,b.reparto_id]);
-  if(!d.rowCount)throw fail('Esta entrega no está disponible para seguimiento.',409);
-  s.set('Cache-Control','no-store').json({url:BASE+token,token,expira:d.rows[0].expira});
+  const creado=await crearEnlace({empresaId:q.actor.empresa_id,repartoId:b.reparto_id,codigoCliente:b.codigo_cliente,actorId:q.actor.id});
+  s.set('Cache-Control','no-store').json(creado);
  }));
  officeRouter.post('/avisos-clientes/seguimiento/revocar',oficina,wrap(async(q,s)=>{if(!valido(q.body?.token))throw fail('Enlace inválido.');await preparar();await db.query('UPDATE distribucion.seguimiento_cliente_enlaces SET revocado=true WHERE empresa_id=$1 AND token_hash=$2',[q.actor.empresa_id,hash(q.body.token)]);s.json({ok:true});}));
- return {publicRouter,officeRouter,enlace,preparar};
+ return {publicRouter,officeRouter,enlace,preparar,crearEnlace};
 };
 module.exports.posicion=posicion;module.exports.BASE=BASE;module.exports.valido=valido;
