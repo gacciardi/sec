@@ -29,6 +29,7 @@ const diagnosticoRutasRoutes = require("./routes/diagnostico-rutas.routes");
 const app = express();
 
 app.use(cors());
+app.use('/webhooks/whatsapp',express.raw({type:'application/json',limit:'1mb'}),require('./routes/whatsapp-webhook-sec')(db));
 // La confirmación de hasta 10.000 contactos supera el límite JSON habitual.
 // El resto de SEC conserva su límite original.
 app.use('/distribucion/telefonos-clientes/confirmar', express.json({limit:'1mb'}), (err,req,res,next)=>{
