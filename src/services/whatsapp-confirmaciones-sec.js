@@ -10,4 +10,11 @@ function eventos(body,env,ahora=Date.now()){
   }
  }return out;
 }
-module.exports={firma,preparar,eventos};
+async function conectarCuenta(db,env=process.env,meta=require('./whatsapp-meta-sec').crear(env)){
+ if(env.WHATSAPP_WEBHOOK_LIVE!=='true'||!env.WHATSAPP_APP_SECRET||!env.WHATSAPP_ACCESS_TOKEN)return;
+ await preparar(db);await db.query('ALTER TABLE distribucion.whatsapp_webhook_control ADD COLUMN IF NOT EXISTS suscrito_en timestamptz,ADD COLUMN IF NOT EXISTS conexion_error text,ADD COLUMN IF NOT EXISTS ultimo_webhook_en timestamptz');
+ const empresa=await db.query('SELECT id FROM distribucion.empresas WHERE id=$1::uuid AND activo',[env.WHATSAPP_EMPRESA_ID||null]);if(empresa.rowCount!==1)return;const id=empresa.rows[0].id;
+ try{const path=(env.WHATSAPP_WABA_ID||'4451712535077493')+'/subscribed_apps',app=env.WHATSAPP_APP_ID||'4182892251841641';const tiene=d=>d.data?.some(x=>String(x.whatsapp_business_api_data?.id||x.id)===app);let d=await meta.graph(path);if(!tiene(d)){await meta.graph(path,'POST',{});d=await meta.graph(path);}if(!tiene(d))throw Error('Meta no confirmó la suscripción de esta aplicación.');await db.query('INSERT INTO distribucion.whatsapp_webhook_control(empresa_id,suscrito_en) VALUES($1,now()) ON CONFLICT(empresa_id) DO UPDATE SET suscrito_en=coalesce(distribucion.whatsapp_webhook_control.suscrito_en,now()),conexion_error=NULL',[id]);}
+ catch(e){await db.query('INSERT INTO distribucion.whatsapp_webhook_control(empresa_id,conexion_error) VALUES($1,$2) ON CONFLICT(empresa_id) DO UPDATE SET conexion_error=excluded.conexion_error',[id,String(e.message).slice(0,250)]);}
+}
+module.exports={firma,preparar,eventos,conectarCuenta};
