@@ -18,7 +18,7 @@ module.exports=function(db,options={}){
    AND a.fecha=(now() AT TIME ZONE 'America/Argentina/Buenos_Aires')::date RETURNING a.*`,[...clave,env.WHATSAPP_EMPRESA_CODIGO]);
   if(!reservado.rowCount)return;
   const terminar=(estado,detalle,id=null)=>db.query(`UPDATE distribucion.avisos_cercania_preparados SET envio_estado=$4,envio_detalle=$5,meta_mensaje_id=$6,envio_actualizado_en=now() WHERE empresa_id=$1 AND reparto_id=$2 AND codigo_cliente=$3`,[...clave,estado,detalle,id]);
-  let enviado=false;
+  let enviado=false,intentoMensaje=false;
   try{
    const a=reservado.rows[0];
    const actual=(await db.query(`SELECT a.*,cfg.radio_metros,c.latitud AS cliente_latitud,c.longitud AS cliente_longitud,w.plantilla_id
@@ -39,14 +39,14 @@ module.exports=function(db,options={}){
    const g=f?.fuente==='CUSAT'?(await db.query('SELECT reporte AS fecha,latitud,longitud FROM distribucion.cusat_puntos WHERE empresa_id=$1 AND vehiculo_id=$2 ORDER BY reporte DESC LIMIT 1',[a.empresa_id,a.vehiculo_id])).rows[0]:f?.fuente==='CELULAR'?(await db.query('SELECT fecha,latitud,longitud,precision_metros FROM distribucion.gps WHERE empresa_id=$1 AND conductor_id=$2 ORDER BY fecha DESC LIMIT 1',[a.empresa_id,a.conductor_id])).rows[0]:null;
    const gps=posicion(g,f),comercio={latitud:Number(actual.cliente_latitud),longitud:Number(actual.cliente_longitud)};
    if(!gps||actual.cliente_latitud==null||actual.cliente_longitud==null||!Number.isFinite(comercio.latitud)||!Number.isFinite(comercio.longitud)||Math.abs(comercio.latitud)>90||Math.abs(comercio.longitud)>180||distanciaMetros(gps,comercio)+Number(g.precision_metros||0)>actual.radio_metros){await terminar('OMITIDO','El camión ya no está cerca o no tiene una posición reciente.');return;}
-   const p=await meta.plantilla(actual.plantilla_id);
+   const p=await meta.plantilla(actual.plantilla_id,{cache:true});
    if(p.estado!=='APPROVED')throw Error('La versión actual del mensaje no está aprobada en Meta.');
    const link=p.seguimiento?await seguimiento.crearEnlace({empresaId:a.empresa_id,repartoId:a.reparto_id,codigoCliente:a.codigo_cliente,actorId:a.conductor_id}):null;
-   const id=await meta.enviar(a.telefono,p,link?.token);enviado=true;
+   intentoMensaje=true;const id=await meta.enviar(a.telefono,p,link?.token);enviado=true;
    await terminar('ACEPTADO_META','Meta aceptó el mensaje; la entrega al teléfono no está confirmada.',id);
   }catch(e){
    // No reintentar: un corte de red puede ocurrir después de que Meta haya aceptado.
-   await terminar('REVISAR_RESULTADO',enviado?'Meta aceptó el envío, pero no se pudo completar su registro.':'No se confirmó el envío. Revisar antes de repetir. '+String(e.message||'Error de conexión').slice(0,240));
+   await terminar(enviado||intentoMensaje&&!e.metaRechazo?'REVISAR_RESULTADO':'NO_ENVIADO',enviado?'Meta aceptó el envío, pero no se pudo completar su registro.':'No se confirmó el envío. Revisar antes de repetir. '+String(e.message||'Error de conexión').slice(0,240));
   }
  }
  return {enviar};

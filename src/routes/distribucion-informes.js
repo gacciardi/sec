@@ -8,6 +8,24 @@ module.exports=function(db,prepararBase,options={}){
  const acceso=(q,s,n)=>!q.actor?.consulta_comercial&&['ADMIN','SUPERVISOR','OPERADOR'].includes(q.actor?.rol)?n():n(Object.assign(Error('Solo oficina de Distribución.'),{status:403}));
  r.use('/informes-rendimiento',acceso);
  r.put('/informes-rendimiento/config',wrap(async(q,s)=>{const minutos=q.body?.detencion_minutos;if(!Number.isInteger(minutos)||minutos<5||minutos>240)throw Object.assign(Error('Ingresá entre 5 y 240 minutos.'),{status:400});await preparar();await db.query('INSERT INTO distribucion.informes_config(empresa_id,detencion_minutos,actor_id) VALUES($1,$2,$3) ON CONFLICT(empresa_id) DO UPDATE SET detencion_minutos=excluded.detencion_minutos,actor_id=excluded.actor_id,actualizado_en=now()',[q.actor.empresa_id,minutos,q.actor.id]);s.json({ok:true});}));
+
+ r.get('/informes-rendimiento/mensajes',wrap(async(q,s)=>{
+  const hoy=new Date().toLocaleDateString('en-CA',{timeZone:'America/Argentina/Buenos_Aires'});
+  const [desde,hasta]=periodo(q.query.desde||hoy,q.query.hasta||q.query.desde||hoy);
+  const pagina=Number(q.query.pagina||0),buscar=String(q.query.buscar||'').trim().toLowerCase();
+  if(!Number.isInteger(pagina)||pagina<0||pagina>10000||buscar.length>100)throw Object.assign(Error('Filtro inválido.'),{status:400});
+  await preparar();await require('../services/whatsapp-confirmaciones-sec').preparar(db);
+  const args=[q.actor.empresa_id,desde,hasta,buscar];
+  const base=`FROM distribucion.avisos_cercania_preparados a LEFT JOIN distribucion.whatsapp_confirmaciones w ON w.empresa_id=a.empresa_id AND w.mensaje_id=a.meta_mensaje_id
+   WHERE a.empresa_id=$1 AND a.fecha BETWEEN $2::date AND $3::date AND ($4='' OR strpos(lower(concat_ws(' ',a.codigo_cliente,a.cliente_nombre,a.despacho,a.interno)),$4)>0)`;
+  const total=(await db.query('SELECT count(*)::int AS total '+base,args)).rows[0].total;
+  const filas=(await db.query(`SELECT a.fecha,a.despacho,a.interno,a.codigo_cliente,a.cliente_nombre,a.detectado_en,round(a.distancia_metros)::int AS metros,a.fuente,
+   CASE WHEN a.envio_estado='NO_ENVIADO' OR (a.envio_estado='REVISAR_RESULTADO' AND a.meta_mensaje_id IS NULL AND a.envio_detalle LIKE '%Código 80008.%') THEN 'NO_ENVIADO' ELSE coalesce(a.envio_estado,'PREPARADO') END AS estado,
+   CASE WHEN a.meta_mensaje_id IS NULL AND a.envio_detalle LIKE '%Código 80008.%' THEN 'No enviado: Meta limitó las consultas a la cuenta (80008).' ELSE a.envio_detalle END AS motivo,
+   w.entregado_en,w.leido_en,w.fallido_en,w.codigo_error `+base+' ORDER BY a.detectado_en DESC,a.reparto_id,a.codigo_cliente LIMIT 100 OFFSET $5',[...args,pagina*100])).rows;
+  s.set('Cache-Control','no-store').json({total,pagina,filas});
+ }));
+
  r.get('/informes-rendimiento',wrap(async(q,s)=>{
   await preparar();await require('../services/whatsapp-confirmaciones-sec').preparar(db);const reloj=(await db.query("SELECT now() AS ahora,(now() AT TIME ZONE 'America/Argentina/Buenos_Aires')::date::text AS hoy")).rows[0];
   const [desde,hasta]=periodo(q.query.desde||reloj.hoy,q.query.hasta||q.query.desde||reloj.hoy),empresa=q.actor.empresa_id,args=[empresa,desde,hasta];
@@ -17,7 +35,7 @@ module.exports=function(db,prepararBase,options={}){
   const phone=tablas.telefonos?"nullif(trim(t.telefono),'')":"NULL::text";
   const cobertura=(await db.query(`SELECT count(*)::int AS clientes,count(*) FILTER(WHERE ${phone} IS NULL)::int AS sin_telefono,count(*) FILTER(WHERE ${phone} IS NOT NULL AND ${phone} !~ '^\\+[1-9][0-9]{7,14}$')::int AS telefono_invalido,count(*) FILTER(WHERE ${phone} ~ '^\\+[1-9][0-9]{7,14}$')::int AS con_telefono ${base}`,[empresa])).rows[0];
   const pendientes=(await db.query(`SELECT dc.codigo,c.nombre,c.direccion,c.localidad ${base} AND (${phone} IS NULL OR ${phone} !~ '^\\+[1-9][0-9]{7,14}$') ORDER BY c.nombre,dc.codigo LIMIT 201`,[empresa])).rows;
-  const mensajes=(await db.query(`SELECT count(*)::int AS detecciones,count(DISTINCT codigo_cliente)::int AS clientes_detectados,count(*) FILTER(WHERE envio_estado='ACEPTADO_META')::int AS aceptados_meta,count(*) FILTER(WHERE envio_estado='REVISAR_RESULTADO')::int AS revisar,count(*) FILTER(WHERE envio_estado='ENVIANDO')::int AS enviando,count(*) FILTER(WHERE envio_estado='OMITIDO')::int AS omitidos,count(*) FILTER(WHERE envio_estado IS NULL)::int AS preparados FROM distribucion.avisos_cercania_preparados WHERE empresa_id=$1 AND fecha BETWEEN $2::date AND $3::date`,args)).rows[0];
+  const mensajes=(await db.query(`SELECT count(*)::int AS detecciones,count(DISTINCT codigo_cliente)::int AS clientes_detectados,count(*) FILTER(WHERE envio_estado='ACEPTADO_META')::int AS aceptados_meta,count(*) FILTER(WHERE envio_estado='REVISAR_RESULTADO' AND NOT (envio_estado='NO_ENVIADO' OR (envio_estado='REVISAR_RESULTADO' AND meta_mensaje_id IS NULL AND envio_detalle LIKE '%Código 80008.%')))::int AS revisar,count(*) FILTER(WHERE (envio_estado='NO_ENVIADO' OR (envio_estado='REVISAR_RESULTADO' AND meta_mensaje_id IS NULL AND envio_detalle LIKE '%Código 80008.%')))::int AS no_enviados,count(*) FILTER(WHERE envio_estado='ENVIANDO')::int AS enviando,count(*) FILTER(WHERE envio_estado='OMITIDO')::int AS omitidos,count(*) FILTER(WHERE envio_estado IS NULL)::int AS preparados FROM distribucion.avisos_cercania_preparados WHERE empresa_id=$1 AND fecha BETWEEN $2::date AND $3::date`,args)).rows[0];
   const pruebas=tablas.operaciones?(await db.query("SELECT count(*)::int AS intentos,count(*) FILTER(WHERE estado='ACEPTADO_META')::int AS aceptados_meta FROM distribucion.whatsapp_sec_operaciones WHERE empresa_id=$1 AND tipo='PRUEBA' AND (creado_en AT TIME ZONE 'America/Argentina/Buenos_Aires')::date BETWEEN $2::date AND $3::date",args)).rows[0]:{intentos:0,aceptados_meta:0};
   const recibos=(await db.query("SELECT count(*) FILTER(WHERE w.entregado_en IS NOT NULL)::int AS entregados,count(*) FILTER(WHERE w.leido_en IS NOT NULL)::int AS leidos,count(*) FILTER(WHERE w.fallido_en IS NOT NULL AND w.entregado_en IS NULL)::int AS fallidos FROM distribucion.avisos_cercania_preparados a JOIN distribucion.whatsapp_confirmaciones w ON w.empresa_id=a.empresa_id AND w.mensaje_id=a.meta_mensaje_id WHERE a.empresa_id=$1 AND a.fecha BETWEEN $2::date AND $3::date",args)).rows[0];
   const hook=(await db.query("SELECT verificado_en,ultimo_evento_en,to_jsonb(c)->>'suscrito_en' AS suscrito_en,to_jsonb(c)->>'conexion_error' AS conexion_error FROM distribucion.whatsapp_webhook_control c WHERE empresa_id=$1",[empresa])).rows[0];
