@@ -952,6 +952,11 @@ router.post(
       // Remote attention remains a separate assignment even if its row appeared first.
       if(filas.some(f=>f.__ejecucion_mk))filas.sort((a,b)=>(a.modalidad==='PR'?0:1)-(b.modalidad==='PR'?0:1));
       const idsEjecucionMK=new Set();
+      let codigosSeleccionados=null;
+      if(req.body?.solo_codigos){
+        try{const lista=JSON.parse(req.body.solo_codigos);if(!Array.isArray(lista)||lista.length>10000||lista.some(x=>typeof x!=='string'||!/^\d{1,20}$/.test(x)))throw Error();codigosSeleccionados=new Set(lista);filas.splice(0,filas.length,...filas.filter(f=>codigosSeleccionados.has(f.codigo_cliente)));}
+        catch{return res.status(400).json({error:'Lista de clientes seleccionados inválida.'});}
+      }
       const hayRotacion=filas.some(f=>f.__rotacion_dias!==null);
       let inicioRotacion=null;
       if(hayRotacion){try{inicioRotacion=require('../services/clientes-rotacion').inicio(req.body?.inicio_rotacion);}catch(e){return res.status(400).json({error:e.message});}}
@@ -1049,19 +1054,20 @@ router.post(
           if (!frecuenciasCache.has(fk)) frecuenciasCache.set(fk,await buscarFrecuencia(frecuencia));
           let motivo = null;
           if (!configuracion || !["PRESENCIAL","FACE_AND_CALL","FACE_AND_WHATSAPP","TELEVENTA","WHATSAPP"].includes(configuracion.tipo_atencion)) motivo="Ruta sin configuración reconocida: "+(ruta||"vacía");
-          else if (!vendedor || (configuracion.tipo_atencion === "PRESENCIAL" && !vendedor.activo)) motivo="Vendedor no resuelto o inactivo para calle: "+(vendedorDeFila(f)||"vacío");
+          else if (hayRotacion && f.modalidad==='PR' && configuracion.tipo_atencion!=='PRESENCIAL') motivo='Atención presencial en una ruta configurada para atención remota: '+ruta;
+          else if (!vendedor || ((hayRotacion?f.modalidad==='PR':configuracion.tipo_atencion === "PRESENCIAL") && !vendedor.activo)) motivo="Vendedor no resuelto o inactivo para calle: "+(vendedorDeFila(f)||"vacío");
           else if (!frecuenciasCache.get(fk)) motivo="Frecuencia no encontrada: "+(frecuencia||"vacía");
           if (motivo) {
             if (codigo) {
               pendientes.set(codigo,motivo);
               // Una televenta pendiente no bloquea la nueva PR del mismo cliente.
-              if (!configuracion || configuracion.tipo_atencion === "PRESENCIAL") clientesBloqueados.add(codigo);
+              if (!configuracion || (hayRotacion?f.modalidad==='PR':configuracion.tipo_atencion === "PRESENCIAL")) clientesBloqueados.add(codigo);
               else telePendientes.add(codigo);
             }
             if (ruta) rutasPendientes.add(normalizarTextoComparacion(ruta));
             motivosFila.set(f,motivo);
           }
-          if (vendedor) {
+          if (vendedor && (!hayRotacion || (f.modalidad==='PR' && configuracion?.tipo_atencion==='PRESENCIAL'))) {
             if (!vendedoresPorRuta.has(ruta)) vendedoresPorRuta.set(ruta,new Set());
             vendedoresPorRuta.get(ruta).add(vendedor.id);
           }
@@ -1483,12 +1489,14 @@ router.post(
           Registramos la relación que trae el Excel
           para auditarla al final.
           */
+          if(!hayRotacion || tiposRuta.get(normalizarTextoComparacion(rutaDeFila(fila)))?.tipo_atencion!=='PRESENCIAL' || modalidad==='PR'){
           agregarCandidatoRuta(
             auditoriaRutas,
             rutaResultado,
             vendedorResultado,
             codigoCliente
           );
+          }
 
           /*
           =============================
