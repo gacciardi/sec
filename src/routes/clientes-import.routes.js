@@ -990,6 +990,7 @@ router.post(
 
       const camposModalidad = ["Modalidad de atencion", "Modalidad de atención", "modalidad_de_atencion", "modalidad_de_atención", "modalidad", "modo", "tipo_modalidad", "tipo modalidad"];
       const maestroHabitual = !filas.some(f => limpiarTexto(valorCampoMultiple(f, camposModalidad)));
+      const sincronizarMaestro = maestroHabitual || hayRotacion;
       const filasRecibidas = filas.length;
       const numerosOriginales = new Map(filas.map((f,i)=>[f,f.__numero_fila_origen||i+2]));
       // Compatibilidad puntual con BACK REBESA anterior a la reestructuración
@@ -1034,7 +1035,7 @@ router.post(
       const frecuenciasCache = new Map();
       const motivosFila = new Map();
       const vendedoresPorRuta = new Map();
-      if (maestroHabitual) {
+      if (sincronizarMaestro) {
         for (const f of filas) {
           const codigo = normalizarCodigo(valorCampo(f,"codigo_cliente"));
           const ruta = rutaDeFila(f);
@@ -1195,7 +1196,7 @@ router.post(
             codigoCliente
           );
 
-          if (maestroHabitual && (motivosFila.has(fila) || clientesBloqueados.has(codigoCliente))) {
+          if (sincronizarMaestro && (motivosFila.has(fila) || clientesBloqueados.has(codigoCliente))) {
             omitidos++;
             errores.push({fila:numeroFila,codigo_cliente:codigoCliente,motivo:motivosFila.get(fila)||("Otra fila del mismo cliente está pendiente: "+pendientes.get(codigoCliente))});
             continue;
@@ -1397,7 +1398,7 @@ router.post(
           const vendedor =
             vendedorResultado.vendedor;
 
-          if (maestroHabitual) {
+          if (sincronizarMaestro) {
             if (!frecuenciaId) throw Error("Frecuencia no encontrada: " + frecuenciaExcel);
             if (!vendedor || (modalidad === "PR" && !vendedor.activo)) throw Error("Vendedor no resuelto o inactivo para calle: " + (vendedorResultado.valorBuscado || "vacío"));
           }
@@ -1828,7 +1829,7 @@ router.post(
           Cada fila válida del maestro conserva además su
           modalidad + ruta + vendedor + frecuencia.
           */
-          if (maestroHabitual && clienteIdProcesado) {
+          if (sincronizarMaestro && clienteIdProcesado) {
             codigosClientes.set(clienteIdProcesado,codigoCliente);
             if (!sincronizarPr.has(clienteIdProcesado)) sincronizarPr.set(clienteIdProcesado, []);
             if (modalidad === "PR") sincronizarPr.get(clienteIdProcesado).push({rutaId, vendedorId: vendedor.id, frecuenciaId});
@@ -1877,6 +1878,12 @@ router.post(
       }
 
       const ejecucionMK=await formatoMaestro.marcarEjecucion(db,[...idsEjecucionMK]);
+      if(hayRotacion){
+        const normales=[...codigosClientes.keys()].filter(id=>!idsEjecucionMK.has(id));
+        if(normales.length)await db.query(`UPDATE clientes SET es_ejecucion=false,ejecucion_semanal=false,semana_ejecucion=NULL,updated_at=now()
+          WHERE id=ANY($1::uuid[]) AND deleted_at IS NULL
+          AND (es_ejecucion IS DISTINCT FROM false OR ejecucion_semanal IS DISTINCT FROM false OR semana_ejecucion IS NOT NULL)`,[normales]);
+      }
 
       /*
       =================================
@@ -2024,7 +2031,7 @@ router.post(
         }
       }
 
-      if (maestroHabitual) {
+      if (sincronizarMaestro) {
         for (const [clienteId, filasPr] of sincronizarPr) {
           const unicas = [...new Map(filasPr.map(a => [JSON.stringify([a.rutaId,a.vendedorId,a.frecuenciaId]),a])).values()];
           const actuales = await db.query("SELECT id,ruta_id,vendedor_id,frecuencia_id FROM clientes_asignaciones WHERE cliente_id=$1 AND modalidad='PR' AND activo=true ORDER BY id FOR UPDATE", [clienteId]);
@@ -2051,7 +2058,7 @@ router.post(
         }
       }
 
-      if (maestroHabitual) {
+      if (sincronizarMaestro) {
         for (const [clienteId, filasTele] of sincronizarTele) {
           if (telePendientes.has(codigosClientes.get(clienteId))) continue;
           // Solo administrar las asignaciones de rutas no presenciales.
