@@ -2,11 +2,19 @@
 const clave=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
 const leer=(f,nombres)=>{for(const n of nombres){const k=Object.keys(f).find(k=>clave(k)===clave(n));if(k!==undefined&&f[k]!==null&&String(f[k]).trim()!=='')return f[k];}return null;};
 const codigo=v=>v==null?null:String(v).trim().replace(/\.0$/,'');
-function frecuencia(v){if(v==null)return null;const original=String(v).trim(),n=clave(original.replace(/^\d+\s*-\s*/,''));return {lunes:'LU',martes:'MA',miercoles:'MI',jueves:'JU',viernes:'VI',sabado:'SA',domingo:'DO'}[n]||original;}
+function frecuencia(v){
+ if(v==null)return null;
+ const original=String(v).trim(),n=clave(original.replace(/^\d+\s*-\s*/,''));
+ const simples={lunes:'LU',martes:'MA',miercoles:'MI',jueves:'JU',viernes:'VI',sabado:'SA',domingo:'DO'};
+ if(simples[n])return simples[n];
+ const pares={luju:'LUJU',lunesjueves:'LUJU',mavi:'MAVI',martesviernes:'MAVI',misa:'MISA',miercolessabado:'MISA'};
+ return pares[n]||original;
+}
 function normalizarFila(f){
  const fila={...f};
  const alias={codigo_cliente:['codigo_cliente','Codigo'],nombre:['nombre','ClienteNombre'],direccion:['direccion'],localidad:['localidad'],vendedor:['vendedor','vendedor_nombre','nombre_vendedor','ModalidadVendedor'],ruta:['ruta','ModadalidadRutaVentaCodigo','ModalidadRutaVentaCodigo'],frecuencia:['frecuencia','ModadlidadFrecVenta','ModalidadFrecVenta'],canal:['canal']};
  for(const [campo,nombres]of Object.entries(alias)){const valor=leer(f,nombres);if(valor!==null){fila[campo]=campo==='codigo_cliente'||campo==='ruta'?codigo(valor):campo==='frecuencia'?frecuencia(valor):campo==='canal'?String(valor).replace(/^\s*\(\d+\)\s*-\s*/,'').trim():valor;if(campo==='canal'&&String(fila[campo]).toUpperCase()==='AUTOSERVICIOS')fila[campo]='AUTOSERVICIO';for(const k of Object.keys(f))if(nombres.some(n=>clave(n)===clave(k)))fila[k]=fila[campo];}}
+ fila.__rotacion_dias=require('./clientes-rotacion').dias(leer(f,['ROTACION','Rotación']));
  const modalidad=leer(f,['Modalidad de atencion','modalidad_de_atencion','modalidad','modo','tipo_modalidad','ModalidadTipoatencion']);
  fila.__ejecucion_mk=String(modalidad??'').trim().toUpperCase()==='MK';
  // MK is a program flag, not a new attention modality in clientes_asignaciones.

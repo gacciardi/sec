@@ -1,3 +1,4 @@
+const rotacionVisitaSEC=require('../services/clientes-rotacion');
 ﻿const express = require("express");
 const db = require("../config/database");
 const ExcelJS = require("exceljs");
@@ -1183,6 +1184,7 @@ router.get(
               AND c.activo = true
 
               AND asig.activo = true
+ AND ${rotacionVisitaSEC.sql('asig','p.fecha_consulta')}
 
               AND asig.ruta_id = $1
 
@@ -1843,6 +1845,7 @@ router.get(
           WHERE c.deleted_at IS NULL
             AND c.activo = true
             AND asig.activo = true
+ AND ${rotacionVisitaSEC.sql('asig','par.fecha_consulta')}
 
             AND (
               (
@@ -2404,6 +2407,7 @@ router.get(
               ON fr.id = asig.frecuencia_id
 
             WHERE asig.activo = true
+ AND ${rotacionVisitaSEC.sql('asig','CURRENT_DATE')}
 
               AND (
 

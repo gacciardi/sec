@@ -950,6 +950,10 @@ router.post(
       // Remote attention remains a separate assignment even if its row appeared first.
       if(filas.some(f=>f.__ejecucion_mk))filas.sort((a,b)=>(a.modalidad==='PR'?0:1)-(b.modalidad==='PR'?0:1));
       const idsEjecucionMK=new Set();
+      const hayRotacion=filas.some(f=>f.__rotacion_dias!==null);
+      let inicioRotacion=null;
+      if(hayRotacion){try{inicioRotacion=require('../services/clientes-rotacion').inicio(req.body?.inicio_rotacion);}catch(e){return res.status(400).json({error:e.message});}}
+
 
       if (filas.length === 0) {
         return res.status(400).json({
@@ -979,6 +983,7 @@ router.post(
         });
       }
 
+      if(hayRotacion)await require('../services/clientes-rotacion').preparar(db);
       const canalesNuevos = await formatoMaestro.asegurarCanalesMaestro(db,filas);
       const vendedores =
         await cargarVendedores();
@@ -1852,6 +1857,12 @@ router.post(
                 frecuenciaId
               });
 
+            if(fila.__rotacion_dias!==null){
+              await db.query(`UPDATE clientes_asignaciones SET rotacion_dias=$6,rotacion_inicio=$7::date,updated_at=NOW()
+                WHERE cliente_id=$1 AND modalidad=$2 AND ruta_id IS NOT DISTINCT FROM $3::uuid
+                AND vendedor_id IS NOT DISTINCT FROM $4::uuid AND frecuencia_id IS NOT DISTINCT FROM $5::uuid AND activo=true`,
+                [clienteIdProcesado,modalidad,rutaId,vendedor?vendedor.id:null,frecuenciaId,fila.__rotacion_dias,inicioRotacion]);
+            }
             if (resultadoAsignacion.creada) {
               asignacionesCreadas++;
             } else if (resultadoAsignacion.existente) {
@@ -2234,6 +2245,8 @@ router.post(
         hojaImportada,
         canalesNuevos,
         ejecucionMK,
+        inicioRotacion,
+        rotaciones: {cada7:filas.filter(f=>f.__rotacion_dias===7).length,cada14:filas.filter(f=>f.__rotacion_dias===14).length},
         clientesPendientes: [...pendientes].map(([codigo_cliente,motivo])=>({codigo_cliente,motivo})),
         suspensionDeAusentesOmitida: omitidos > 0 || req.body?.suspender_ausentes !== "true",
         reestructuracion: {aplicada: aplicarReestructuracion, filas_ruta_36_retiradas: filasRuta36Retiradas, filas_ruta_12_corregidas: filasRuta12Corregidas, cliente_baja: aplicarReestructuracion ? "55777" : null},

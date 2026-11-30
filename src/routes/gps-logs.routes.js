@@ -1,3 +1,4 @@
+const rotacionVisitaSEC=require('../services/clientes-rotacion');
 const express = require("express");
 const db = require("../config/database");
 
@@ -581,6 +582,7 @@ async function obtenerClientesAsignados(
       ON fr.id = asig.frecuencia_id
 
     WHERE asig.activo = true
+ AND ${rotacionVisitaSEC.sql('asig','CURRENT_DATE')}
       AND c.deleted_at IS NULL
       AND c.activo = true
 
@@ -607,7 +609,7 @@ async function obtenerClientesAsignados(
 
         OR (
           c.es_ejecucion = true
-          AND c.semana_ejecucion IS NOT NULL
+          AND (COALESCE((to_jsonb(c)->>'ejecucion_semanal')::boolean,false) OR (c.semana_ejecucion IS NOT NULL
           AND c.semana_ejecucion =
             (
               (
@@ -615,7 +617,7 @@ async function obtenerClientesAsignados(
                   DAY FROM CURRENT_DATE
                 )::int - 1
               ) / 7
-            ) + 1
+            ) + 1))
         )
       )
 

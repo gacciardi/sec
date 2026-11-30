@@ -1,3 +1,4 @@
+const rotacionVisitaSEC=require('../services/clientes-rotacion');
 ﻿const express = require("express");
 const db = require("../config/database");
 
@@ -75,6 +76,7 @@ router.get("/vendedores", async (req, res) => {
         ) reemplazo ON true
 
         WHERE asig.activo = true
+ AND ${rotacionVisitaSEC.sql('asig','CURRENT_DATE')}
           AND c.deleted_at IS NULL
           AND c.activo = true
           AND (
@@ -341,6 +343,7 @@ router.get("/alertas-operativas", async (req, res) => {
         ) reemplazo ON true
 
         WHERE asig.activo = true
+ AND ${rotacionVisitaSEC.sql('asig','CURRENT_DATE')}
           AND c.deleted_at IS NULL
           AND c.activo = true
           AND (
@@ -715,6 +718,7 @@ router.get("/vendedores/:id", async (req, res) => {
         ) reemplazo ON true
 
         WHERE asig.activo = true
+ AND ${rotacionVisitaSEC.sql('asig','CURRENT_DATE')}
           AND c.deleted_at IS NULL
           AND c.activo = true
 
