@@ -18,6 +18,8 @@ function importacionAtomica(fn) {
     };
     try {
       c = await pool.connect();
+      await require("../services/clientes-rotacion").preparar(c);
+      await formatoMaestro.prepararEjecucion(c);
       await c.query("BEGIN");
       const lock = await c.query("SELECT pg_try_advisory_xact_lock(73159421) AS obtenido");
       if (!lock.rows[0].obtenido) {
@@ -1033,6 +1035,7 @@ router.post(
       const clientesBloqueados = new Set();
       const rutasPendientes = new Set();
       const frecuenciasCache = new Map();
+      const canalesCache = new Map();
       const motivosFila = new Map();
       const vendedoresPorRuta = new Map();
       if (sincronizarMaestro) {
@@ -1330,15 +1333,13 @@ router.post(
               "canal"
             );
 
-          const frecuenciaId =
-            await buscarFrecuencia(
-              frecuenciaExcel
-            );
+          const fkFila=(limpiarTexto(frecuenciaExcel)||'').toUpperCase();
+          if(!frecuenciasCache.has(fkFila))frecuenciasCache.set(fkFila,await buscarFrecuencia(frecuenciaExcel));
+          const frecuenciaId=frecuenciasCache.get(fkFila);
 
-          const canalId =
-            await buscarCanal(
-              canalExcel
-            );
+          const ckFila=normalizarTextoComparacion(canalExcel);
+          if(!canalesCache.has(ckFila))canalesCache.set(ckFila,await buscarCanal(canalExcel));
+          const canalId=canalesCache.get(ckFila);
 
           if (
             limpiarTexto(
@@ -1837,7 +1838,7 @@ router.post(
             if (modalidad !== "PR") {
               const tipo = tiposRuta.get(normalizarTextoComparacion(rutaResultado.nombre)).tipo_atencion;
               const predeterminada = {FACE_AND_CALL:"FC",FACE_AND_WHATSAPP:"FW",TELEVENTA:"TA",WHATSAPP:"WA"}[tipo];
-              sincronizarTele.get(clienteIdProcesado).push({rutaId,vendedorId:vendedor.id,frecuenciaId,predeterminada});
+              sincronizarTele.get(clienteIdProcesado).push({rutaId,vendedorId:vendedor.id,frecuenciaId,predeterminada,modalidad,rotacionDias:fila.__rotacion_dias});
             }
           }
 
@@ -2066,13 +2067,13 @@ router.post(
           const actuales = await db.query(`SELECT a.id,a.modalidad,a.ruta_id,a.vendedor_id,a.frecuencia_id
             FROM clientes_asignaciones a JOIN rutas r ON r.id=a.ruta_id
             WHERE a.cliente_id=$1 AND a.activo=true AND a.modalidad<>'PR'
-              AND r.tipo_atencion IN ('FACE_AND_CALL','FACE_AND_WHATSAPP','TELEVENTA','WHATSAPP')
-            ORDER BY a.id FOR UPDATE OF a`,[clienteId]);
+              AND ($2::boolean OR r.tipo_atencion IN ('FACE_AND_CALL','FACE_AND_WHATSAPP','TELEVENTA','WHATSAPP'))
+            ORDER BY a.id FOR UPDATE OF a`,[clienteId,hayRotacion]);
           const deseadas = new Map();
           for (const filaTele of filasTele) {
             // Conservar las modalidades de la cartera existente. Para una nueva
             // relación usar el tipo de atención configurado en su ruta.
-            const modalidades = [...new Set(actuales.rows.filter(a=>a.ruta_id===filaTele.rutaId).map(a=>a.modalidad))];
+            const modalidades = hayRotacion?[filaTele.modalidad]:[...new Set(actuales.rows.filter(a=>a.ruta_id===filaTele.rutaId).map(a=>a.modalidad))];
             if (!modalidades.length) modalidades.push(filaTele.predeterminada);
             for (const modalidadTele of modalidades) {
               if (!modalidadTele) throw Error("Ruta de televentas sin modalidad configurada");
@@ -2091,6 +2092,7 @@ router.post(
           }
           for (const a of deseadas.values()) {
             const guardada=await guardarAsignacionCliente({clienteId,modalidad:a.modalidad,rutaId:a.rutaId,vendedorId:a.vendedorId,frecuenciaId:a.frecuenciaId});
+            if(hayRotacion&&a.rotacionDias!==null)await db.query(`UPDATE clientes_asignaciones SET rotacion_dias=$6,rotacion_inicio=$7::date WHERE cliente_id=$1 AND modalidad=$2 AND ruta_id IS NOT DISTINCT FROM $3::uuid AND vendedor_id IS NOT DISTINCT FROM $4::uuid AND frecuencia_id IS NOT DISTINCT FROM $5::uuid AND activo=true`,[clienteId,a.modalidad,a.rutaId,a.vendedorId,a.frecuenciaId,a.rotacionDias,inicioRotacion]);
             if (guardada.creada) asignacionesTeleCreadas++;
           }
           // Si el cliente solo tiene atención remota, actualizar también su ficha.

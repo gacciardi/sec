@@ -54,7 +54,7 @@ function leerHoja(workbook,hojaSolicitada,XLSX){
  const hoja=nombre||workbook.SheetNames[0];if(!workbook.SheetNames.includes(hoja))throw Object.assign(Error('La hoja seleccionada no existe en este Excel.'),{status:400});
  const originales=XLSX.utils.sheet_to_json(workbook.Sheets[hoja],{defval:null,raw:false}).map((f,i)=>({...normalizarFila(f),__numero_fila_origen:i+2}));const filas=consolidarFilas(originales);return {hoja,filas,filasOrigen:originales.length,filasConsolidadas:originales.length-filas.length};
 }
-async function prepararEjecucion(db){await db.query('ALTER TABLE clientes ADD COLUMN IF NOT EXISTS ejecucion_semanal boolean NOT NULL DEFAULT false');}
+async function prepararEjecucion(db){const c=await db.query("SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='clientes' AND column_name='ejecucion_semanal'");if(c.rows.length)return;await db.query('ALTER TABLE clientes ADD COLUMN IF NOT EXISTS ejecucion_semanal boolean NOT NULL DEFAULT false');}
 async function asegurarCanalesMaestro(db,filas){
  const nombres=[...new Set(filas.map(f=>String(f.canal||'').trim().toUpperCase()).filter(n=>['MAXIKIOSCOS','HELADERIAS'].includes(n)))];
  if(!nombres.length)return [];

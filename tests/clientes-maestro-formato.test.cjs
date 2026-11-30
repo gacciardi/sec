@@ -12,7 +12,7 @@ test('la hoja se elige explícitamente y no se sustituye por la primera',()=>{
  assert.throws(()=>leerHoja(w,'14-11',X),/no existe/);assert.throws(()=>leerHoja(w,'',X),/Elegí la hoja/);assert.equal(leerHoja(w,'16-11',X).filas[0].codigo_cliente,'56332');
 });
 test('marca cada MK una sola vez como ejecución semanal y no toca otros clientes',async()=>{
- let cambios=0,ddl=0;const db={query:async(sql,a)=>{if(sql.startsWith('ALTER')){ddl++;return {rows:[]};}cambios++;assert(sql.includes('ejecucion_semanal=true'));assert(sql.includes('semana_ejecucion=NULL'));assert.deepEqual(a,[['id1','id2']]);return {rows:[{id:'id1'},{id:'id2'}]};}};
+ let cambios=0,ddl=0;const db={query:async(sql,a)=>{if(sql.startsWith('SELECT'))return {rows:[]};if(sql.startsWith('ALTER')){ddl++;return {rows:[]};}cambios++;assert(sql.includes('ejecucion_semanal=true'));assert(sql.includes('semana_ejecucion=NULL'));assert.deepEqual(a,[['id1','id2']]);return {rows:[{id:'id1'},{id:'id2'}]};}};
  assert.deepEqual(await marcarEjecucion(db,['id1','id1','id2']),{clientes:2,marcados:2,semanales:2});assert.equal(cambios,1);assert.equal(ddl,1);
  assert.deepEqual(await marcarEjecucion(db,[]),{clientes:0,marcados:0,semanales:0});assert.equal(cambios,1);assert.equal(ddl,1);
 });
@@ -20,3 +20,4 @@ test('solo da de alta los dos canales autorizados, sin duplicarlos ni crear otra
  let n=0;const db={query:async(sql,args)=>{n++;assert.deepEqual(args,[['HELADERIAS','MAXIKIOSCOS']]);assert(sql.includes('NOT EXISTS'));assert(sql.includes('ON CONFLICT(nombre) DO NOTHING'));assert(sql.includes('c.permanencia_minima'));return {rows:[{nombre:'HELADERIAS'},{nombre:'MAXIKIOSCOS'}]};}};
  assert.deepEqual(await asegurarCanalesMaestro(db,[{canal:'HELADERIAS'},{canal:'MAXIKIOSCOS'},{canal:'HELADERIAS'},{canal:'OTRO NO AUTORIZADO'}]),['HELADERIAS','MAXIKIOSCOS']);assert.deepEqual(await asegurarCanalesMaestro(db,[{canal:'OTRO NO AUTORIZADO'}]),[]);assert.equal(n,1);
 });
+
