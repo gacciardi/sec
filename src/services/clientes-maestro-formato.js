@@ -21,11 +21,38 @@ function normalizarFila(f){
  if(modalidad!==null){fila.modalidad=fila.__ejecucion_mk?'PR':String(modalidad).trim().toUpperCase();if(fila.__ejecucion_mk)for(const k of Object.keys(fila))if(['modalidaddeatencion','modalidad','modo','tipomodalidad','modalidadtipoatencion'].includes(clave(k)))fila[k]='PR';}
  return fila;
 }
+
+function consolidarFilas(filas){
+ const grupos=new Map(),rotaciones=new Map();
+ const dias={LU:['LU'],MA:['MA'],MI:['MI'],JU:['JU'],VI:['VI'],SA:['SA'],DO:['DO'],LUJU:['LU','JU'],MAVI:['MA','VI'],MISA:['MI','SA']};
+ const porDias=new Map(Object.entries(dias).map(([k,v])=>[[...v].sort().join(','),k]));
+ for(const f of filas){
+  const base=JSON.stringify([f.codigo_cliente,clave(f.vendedor),f.ruta,f.modalidad,!!f.__ejecucion_mk]);
+  const rot=f.__rotacion_dias;
+  if(rot!==null&&rot!==undefined){if(rotaciones.has(base)&&rotaciones.get(base)!==rot)throw Error('Rotaciones distintas para la misma asignación del cliente '+f.codigo_cliente);rotaciones.set(base,rot);}
+  const key=JSON.stringify([base,rot??null]);
+  if(!grupos.has(key))grupos.set(key,[]);grupos.get(key).push(f);
+ }
+ const salida=[];
+ for(const filasGrupo of grupos.values()){
+  const conocidos=filasGrupo.every(f=>dias[f.frecuencia]);
+  const conjunto=[...new Set(filasGrupo.flatMap(f=>dias[f.frecuencia]||[]))].sort().join(',');
+  const combinada=conocidos?porDias.get(conjunto):null;
+  if(combinada){
+   const primera={...filasGrupo[0],frecuencia:combinada,__filas_origen:filasGrupo.map(f=>f.__numero_fila_origen)};
+   for(const k of Object.keys(primera))if(['frecuencia','modadlidadfrecventa','modalidadfrecventa'].includes(clave(k)))primera[k]=combinada;
+   salida.push(primera);
+  }else{
+   const vistas=new Set();for(const f of filasGrupo){if(!vistas.has(f.frecuencia)){salida.push(f);vistas.add(f.frecuencia);}}
+  }
+ }
+ return salida;
+}
 function leerHoja(workbook,hojaSolicitada,XLSX){
  const nombre=typeof hojaSolicitada==='string'?hojaSolicitada.trim():'';
  if(!nombre&&workbook.SheetNames.length!==1)throw Object.assign(Error('Elegí la hoja del Excel que querés importar.'),{status:400});
  const hoja=nombre||workbook.SheetNames[0];if(!workbook.SheetNames.includes(hoja))throw Object.assign(Error('La hoja seleccionada no existe en este Excel.'),{status:400});
- return {hoja,filas:XLSX.utils.sheet_to_json(workbook.Sheets[hoja],{defval:null,raw:false}).map((f,i)=>({...normalizarFila(f),__numero_fila_origen:i+2}))};
+ const originales=XLSX.utils.sheet_to_json(workbook.Sheets[hoja],{defval:null,raw:false}).map((f,i)=>({...normalizarFila(f),__numero_fila_origen:i+2}));const filas=consolidarFilas(originales);return {hoja,filas,filasOrigen:originales.length,filasConsolidadas:originales.length-filas.length};
 }
 async function prepararEjecucion(db){await db.query('ALTER TABLE clientes ADD COLUMN IF NOT EXISTS ejecucion_semanal boolean NOT NULL DEFAULT false');}
 async function asegurarCanalesMaestro(db,filas){
@@ -46,4 +73,4 @@ async function marcarEjecucion(db,ids){
  const d=await db.query(`UPDATE clientes SET es_ejecucion=true,ejecucion_semanal=true,semana_ejecucion=NULL,updated_at=CASE WHEN es_ejecucion IS DISTINCT FROM true OR ejecucion_semanal IS DISTINCT FROM true OR semana_ejecucion IS NOT NULL THEN now() ELSE updated_at END WHERE id=ANY($1::uuid[]) AND deleted_at IS NULL RETURNING id`,[unicos]);
  return {clientes:unicos.length,marcados:d.rows.length,semanales:d.rows.length};
 }
-module.exports={normalizarFila,leerHoja,marcarEjecucion,prepararEjecucion,asegurarCanalesMaestro,frecuencia};
+module.exports={consolidarFilas,normalizarFila,leerHoja,marcarEjecucion,prepararEjecucion,asegurarCanalesMaestro,frecuencia};

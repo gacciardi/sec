@@ -915,7 +915,7 @@ IMPORTAR CLIENTES
 */
 
 router.post('/hojas',upload.single('archivo'),async(req,res)=>{
-  try{if(!req.file)return res.status(400).json({error:'Seleccioná un Excel.'});const w=XLSX.readFile(req.file.path);const hojas=w.SheetNames.map(hoja=>{const {filas}=formatoMaestro.leerHoja(w,hoja,XLSX);return {nombre:hoja,filas:filas.length,clientes:new Set(filas.map(f=>f.codigo_cliente).filter(Boolean)).size,ejecucion_mk:[...new Set(filas.filter(f=>f.__ejecucion_mk).map(f=>f.codigo_cliente).filter(Boolean))]};});res.json({hojas});}
+  try{if(!req.file)return res.status(400).json({error:'Seleccioná un Excel.'});const w=XLSX.readFile(req.file.path);const hojas=w.SheetNames.map(hoja=>{const {filas,filasOrigen,filasConsolidadas}=formatoMaestro.leerHoja(w,hoja,XLSX);return {nombre:hoja,filas:filas.length,filas_origen:filasOrigen,filas_consolidadas:filasConsolidadas,clientes:new Set(filas.map(f=>f.codigo_cliente).filter(Boolean)).size,ejecucion_mk:[...new Set(filas.filter(f=>f.__ejecucion_mk).map(f=>f.codigo_cliente).filter(Boolean))]};});res.json({hojas});}
   catch(e){res.status(400).json({error:'No se pudo leer el Excel. Revisá el archivo.'});}
   finally{if(req.file?.path&&fs.existsSync(req.file.path))fs.unlinkSync(req.file.path);}
 });
@@ -945,7 +945,7 @@ router.post(
       let lectura;
       try { lectura=formatoMaestro.leerHoja(workbook,req.body?.hoja,XLSX); }
       catch(e){return res.status(400).json({error:e.message});}
-      const {hoja:hojaImportada,filas}=lectura;
+      const {hoja:hojaImportada,filas,filasOrigen,filasConsolidadas}=lectura;
       // In a raw master, a physical assignment (including MK) owns the client card.
       // Remote attention remains a separate assignment even if its row appeared first.
       if(filas.some(f=>f.__ejecucion_mk))filas.sort((a,b)=>(a.modalidad==='PR'?0:1)-(b.modalidad==='PR'?0:1));
@@ -2245,6 +2245,8 @@ router.post(
         hojaImportada,
         canalesNuevos,
         ejecucionMK,
+        filasOrigen,
+        filasConsolidadas,
         inicioRotacion,
         rotaciones: {cada7:filas.filter(f=>f.__rotacion_dias===7).length,cada14:filas.filter(f=>f.__rotacion_dias===14).length},
         clientesPendientes: [...pendientes].map(([codigo_cliente,motivo])=>({codigo_cliente,motivo})),
