@@ -148,7 +148,7 @@ router.use(master.router);
 router.use(require('./distribucion-usuarios-claves')(db,clave,master.esMaster));
 
 router.get('/usuarios',soloAdmin,wrap(async(req,res)=>{
- const r=await db.query("SELECT id,usuario_id,legajo,nombre,apellido,rol,activo,EXISTS(SELECT 1 FROM distribucion.administrador_master_global a WHERE a.miembro_id=distribucion.miembros.id) AS es_master FROM distribucion.miembros WHERE empresa_id=$1 AND rol<>'CONDUCTOR' ORDER BY apellido,nombre",[req.actor.empresa_id]);res.json(await accesoSEC.permisos.listar(r.rows.map(u=>({...u,sector:'DISTRIBUCION'})),req.actor.empresa_codigo||req.actor.empresa));
+ const r=await db.query("SELECT id,usuario_id,legajo,nombre,apellido,rol,activo,EXISTS(SELECT 1 FROM distribucion.administrador_master_global a WHERE a.miembro_id=distribucion.miembros.id) AS es_master FROM distribucion.miembros WHERE empresa_id=$1 ORDER BY apellido,nombre",[req.actor.empresa_id]);res.set('Cache-Control','no-store').json(await accesoSEC.permisos.listar(r.rows.map(u=>({...u,sector:'DISTRIBUCION'})),req.actor.empresa_codigo||req.actor.empresa));
 }));
 
 router.post('/usuarios',soloAdmin,wrap(async(req,res)=>{
@@ -162,7 +162,7 @@ router.put('/usuarios/:id',soloAdmin,wrap(async(req,res)=>{
  if(await master.esMaster({empresa_id:req.actor.empresa_id,id:req.params.id})&&!req.actor.es_master)throw error('Solo el Master puede administrar su cuenta',403);
  if(req.params.id===String(req.actor.id)&&!b.activo)throw error('No podés desactivar tu propio acceso');
  const r=await transaction(async c=>{
-  const old=await c.query("SELECT id,usuario_id,rol FROM distribucion.miembros WHERE id=$1 AND empresa_id=$2 AND rol<>'CONDUCTOR' FOR UPDATE",[req.params.id,req.actor.empresa_id]);
+  const old=await c.query("SELECT id,usuario_id,rol FROM distribucion.miembros WHERE id=$1 AND empresa_id=$2 FOR UPDATE",[req.params.id,req.actor.empresa_id]);
   if(!old.rowCount)throw error('Usuario no encontrado',404);
   if(old.rows[0].rol==='ADMIN'&&!b.activo){const admins=await c.query("SELECT count(*)::int AS total FROM distribucion.miembros WHERE empresa_id=$1 AND rol='ADMIN' AND activo=true",[req.actor.empresa_id]);if(admins.rows[0].total<=1)throw error('Debe permanecer al menos un administrador activo');}
   const u=await c.query("UPDATE distribucion.miembros SET activo=$3 WHERE id=$1 AND empresa_id=$2 RETURNING id,legajo,nombre,apellido,rol,activo",[req.params.id,req.actor.empresa_id,b.activo]);
