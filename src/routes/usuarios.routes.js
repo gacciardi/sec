@@ -3,7 +3,7 @@ const db = require("../config/database");
 
 const router = express.Router();
 router.use(require('./usuarios-administracion-acceso')(db));
-router.get('/administracion',async(req,res)=>{try{const a=req.administracionSEC,r=await db.query(`SELECT u.id,u.id AS usuario_id,u.nombre,u.apellido,u.email,u.rol,u.legajo,u.activo,u.hora_alerta_login,u.alerta_login_activa,e.codigo AS empresa_codigo,(u.empresa_id IS NULL) AS sin_empresa,upper(s.codigo) AS sector,EXISTS(SELECT 1 FROM distribucion.administrador_master_global am JOIN distribucion.miembros m ON m.id=am.miembro_id WHERE m.usuario_id=u.id) AS es_master FROM public.usuarios u LEFT JOIN public.empresas e ON e.id=u.empresa_id LEFT JOIN public.sectores s ON s.id=u.sector_id WHERE u.deleted_at IS NULL AND ($3::boolean=false OR upper(trim(coalesce(u.rol,''))) NOT IN ('CONDUCTOR','CHOFER')) AND (u.empresa_id=$1 OR ($2::boolean AND u.empresa_id IS NULL)) AND ($2::boolean OR upper(s.codigo)='COMERCIAL' OR EXISTS(SELECT 1 FROM distribucion.permisos_sectores_sec p WHERE p.usuario_id=u.id AND 'COMERCIAL'=ANY(p.sectores))) ORDER BY u.rol,u.apellido,u.nombre`,[a.empresa_publica_id,!!a.es_master,req.query.origen==='comercial']);const filas=await require('./distribucion-permisos-sectores')(db).listar(r.rows,a.empresa_codigo||a.empresa);res.set('Cache-Control','no-store').json(filas);}catch{res.status(500).json({error:'No se pudo consultar usuarios'});}});
+router.get('/administracion',async(req,res)=>{try{const a=req.administracionSEC,r=await db.query(`SELECT u.id,u.id AS usuario_id,u.nombre,u.apellido,u.email,u.rol,u.legajo,u.activo,u.hora_alerta_login,u.alerta_login_activa,e.codigo AS empresa_codigo,(u.empresa_id IS NULL) AS sin_empresa,upper(s.codigo) AS sector,EXISTS(SELECT 1 FROM distribucion.administrador_master_global am JOIN distribucion.miembros m ON m.id=am.miembro_id WHERE m.usuario_id=u.id) AS es_master FROM public.usuarios u LEFT JOIN public.empresas e ON e.id=u.empresa_id LEFT JOIN public.sectores s ON s.id=u.sector_id WHERE u.deleted_at IS NULL AND ($3::boolean=false OR upper(trim(coalesce(u.rol,''))) NOT IN ('CONDUCTOR','CHOFER')) AND (u.empresa_id=$1 OR ($2::boolean AND u.empresa_id IS NULL)) AND ($2::boolean OR $4::boolean OR upper(s.codigo)='COMERCIAL' OR EXISTS(SELECT 1 FROM distribucion.permisos_sectores_sec p WHERE p.usuario_id=u.id AND 'COMERCIAL'=ANY(p.sectores))) ORDER BY u.rol,u.apellido,u.nombre`,[a.empresa_publica_id,!!a.es_master,req.query.origen==='comercial',req.get('X-SEC-Tarjeta')==='usuarios']);const filas=await require('./distribucion-permisos-sectores')(db).listar(r.rows,a.empresa_codigo||a.empresa);res.set('Cache-Control','no-store').json(filas);}catch{res.status(500).json({error:'No se pudo consultar usuarios'});}});
 router.use('/:id',require('./distribucion-master').protegerPersona(db));
 
 /*
@@ -557,7 +557,7 @@ CREAR USUARIO
 router.post("/", async (req, res) => {
   let c;
   try {
-    c=await db.connect();await c.query("BEGIN");
+    c=await db.connect();await c.query("BEGIN");if(req.body?.rol==='OPERADOR')await require('../services/sec-usuario-sector').prepararPerfil(c);
     const {
       nombre,
       apellido,
@@ -616,7 +616,7 @@ router.post("/", async (req, res) => {
         ]
       );
 
-    await require('./distribucion-permisos-sectores')(db).guardar(c,req.administracionSEC,result.rows[0].id,req.administracionSEC.empresa_codigo||req.administracionSEC.empresa,req.administracionSEC.sectoresParaCrear);
+    if(req.administracionSEC.sectorIdsCrear)await require('../services/sec-usuario-sector').crear(c,req.administracionSEC,result.rows[0]);else await require('./distribucion-permisos-sectores')(db).guardar(c,req.administracionSEC,result.rows[0].id,req.administracionSEC.empresa_codigo||req.administracionSEC.empresa,req.administracionSEC.sectoresParaCrear);
     await c.query('COMMIT');
     res.status(201).json({
       mensaje:
@@ -639,7 +639,7 @@ router.post("/", async (req, res) => {
 });
 
 router.put("/:id", async (req, res) => {
-  try {
+  let c;try {c=await db.connect();await c.query('BEGIN');if(req.body?.rol==='OPERADOR')await require('../services/sec-usuario-sector').prepararPerfil(c);
     const { id } =
       req.params;
 
@@ -655,7 +655,7 @@ router.put("/:id", async (req, res) => {
     } = req.body;
 
     const result =
-      await db.query(
+      await c.query(
         `
         UPDATE usuarios
         SET
@@ -716,12 +716,13 @@ router.put("/:id", async (req, res) => {
     if (
       result.rows.length === 0
     ) {
-      return res.status(404).json({
+      await c.query('ROLLBACK');return res.status(404).json({
         error:
           "Usuario no encontrado"
       });
     }
 
+    await require('../services/sec-usuario-sector').sincronizar(c,req.administracionSEC,result.rows[0]);await c.query('COMMIT');
     res.json({
       mensaje:
         "Usuario actualizado correctamente",
@@ -730,7 +731,7 @@ router.put("/:id", async (req, res) => {
         result.rows[0]
     });
 
-  } catch (error) {
+  } catch (error) {if(c)await c.query('ROLLBACK');
     res.status(500).json({
       error:
         "Error al actualizar usuario",
@@ -738,7 +739,7 @@ router.put("/:id", async (req, res) => {
       detalle:
         error.message
     });
-  }
+  } finally {if(c)c.release();}
 });
 
 /*
@@ -748,11 +749,11 @@ ELIMINAR USUARIO
 */
 
 router.delete("/:id", async (req, res) => {
-  try {
+  let c;try {c=await db.connect();await c.query('BEGIN');if(req.body?.rol==='OPERADOR')await require('../services/sec-usuario-sector').prepararPerfil(c);
     const { id } =
       req.params;
 
-    await db.query(
+    await c.query(
       `
       UPDATE sesiones_vendedores
       SET
@@ -770,7 +771,7 @@ router.delete("/:id", async (req, res) => {
     );
 
     const result =
-      await db.query(
+      await c.query(
         `
         UPDATE usuarios
         SET
@@ -786,18 +787,19 @@ router.delete("/:id", async (req, res) => {
     if (
       result.rows.length === 0
     ) {
-      return res.status(404).json({
+      await c.query('ROLLBACK');return res.status(404).json({
         error:
           "Usuario no encontrado"
       });
     }
 
+    await require('../services/sec-usuario-sector').sincronizar(c,req.administracionSEC,result.rows[0]);await c.query('COMMIT');
     res.json({
       mensaje:
         "Usuario eliminado correctamente"
     });
 
-  } catch (error) {
+  } catch (error) {if(c)await c.query('ROLLBACK');
     res.status(500).json({
       error:
         "Error al eliminar usuario",
@@ -805,7 +807,7 @@ router.delete("/:id", async (req, res) => {
       detalle:
         error.message
     });
-  }
+  } finally {if(c)c.release();}
 });
 
 module.exports = router;

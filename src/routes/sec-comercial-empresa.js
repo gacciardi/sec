@@ -1,9 +1,9 @@
 'use strict';
 const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
-const destinos=['clientes','mapa','visitas','cobertura','fotos','plan','ejecucion','vendedores'];
+const destinos=["clientes","mapa","visitas","cobertura","fotos","plan","ejecucion","vendedores","usuarios","supervisor","trade","reemplazos","coordenadas","auditoria","recorrido","alertas-comercial","pendientes","importar-clientes","rutas-comercial"];
 const fail=m=>Object.assign(Error(m),{status:403});
 async function autorizar(db,a,sector,destino){
- if(!['ADMIN','SUPERVISOR','OPERADOR'].includes(a.rol))throw fail('Perfil no autorizado');
+ if(!['ADMIN','SUPERVISOR','OPERADOR'].includes(a.rol)||destino==='usuarios'&&a.rol!=='ADMIN')throw fail('Perfil no autorizado');
  const e=await db.query('SELECT id,codigo,nombre FROM public.empresas WHERE lower(codigo)=lower($1) AND activo',[a.empresa_codigo||a.empresa]);if(e.rowCount!==1)throw fail('Empresa no disponible');
  if(a.es_master)return e.rows[0];
  const asignacion=await require('./sec-usuarios-sectores-empresa').leer(db,a,e.rows[0].id);
@@ -12,7 +12,7 @@ async function autorizar(db,a,sector,destino){
  if(!seleccion.length)throw fail('Sector no autorizado');
  if(seleccion.some(x=>x.codigo==='COMERCIAL'))return e.rows[0];
  if(!destinos.includes(destino))throw fail('La tarjeta no está habilitada para este sector');
- const tarjeta=await db.query(`SELECT 1 FROM distribucion.tarjetas_sec WHERE activo AND destino=$1 AND (empresa_id IS NULL OR empresa_id=$2) AND (sector_ids && $3::uuid[] OR (sector_ids IS NULL AND sectores && $4::text[])) LIMIT 1`,[destino,e.rows[0].id,seleccion.map(x=>x.id),seleccion.map(x=>x.codigo)]);if(!tarjeta.rowCount)throw fail('La tarjeta no está asignada a tus sectores');return e.rows[0];
+ const equivalencias={'importar-clientes':['importar-clientes','clientes'],coordenadas:['coordenadas','clientes'],recorrido:['recorrido','visitas'],pendientes:['pendientes','cobertura'],'rutas-comercial':['rutas-comercial','clientes']};const tarjeta=await db.query(`SELECT 1 FROM distribucion.tarjetas_sec WHERE activo AND destino=ANY($1::text[]) AND (empresa_id IS NULL OR empresa_id=$2) AND (sector_ids && $3::uuid[] OR (sector_ids IS NULL AND sectores && $4::text[])) LIMIT 1`,[equivalencias[destino]||[destino],e.rows[0].id,seleccion.map(x=>x.id),seleccion.map(x=>x.codigo)]);if(!tarjeta.rowCount)throw fail('La tarjeta no está asignada a tus sectores');return e.rows[0];
 }
 function middleware(db,actor){return async(q,s,n)=>{try{
  // La APK anterior conserva su conexión existente; las pantallas SEC siempre envían sesión y contexto.
