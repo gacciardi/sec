@@ -41,6 +41,12 @@ app.use(express.json());
 
 console.log("APP.JS CARGADO");
 
+// Ajuste provisional solicitado el 01/12: se audita y se ejecuta una sola vez.
+setTimeout(()=>require('./services/clientes-rotacion-ajuste-diciembre').aplicar(db)
+ .then(r=>console.log('Ajuste de rotación MK:',JSON.stringify(r)))
+ .catch(e=>console.error('Ajuste de rotación MK no aplicado:',e.message)),5000);
+
+
 db.query("SELECT NOW()")
   .then((result) => {
     console.log("Conectado a PostgreSQL");

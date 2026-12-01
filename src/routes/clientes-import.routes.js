@@ -764,6 +764,7 @@ async function guardarAsignacionCliente({
       AND ruta_id IS NOT DISTINCT FROM $3::uuid
       AND vendedor_id IS NOT DISTINCT FROM $4::uuid
       AND frecuencia_id IS NOT DISTINCT FROM $5::uuid
+    ORDER BY activo DESC,updated_at DESC NULLS LAST,created_at DESC,id
     LIMIT 1
     `,
     [
