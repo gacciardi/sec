@@ -97,6 +97,7 @@ router.post('/inicializar',wrap(async(req,res)=>{
 
 const accesoSEC=require('./distribucion-acceso-sec')(db,{master,clave,verifica,hash});
 router.use(accesoSEC);
+router.actorSEC=accesoSEC.actor;
 
 const attempts=new Map();
 
@@ -122,6 +123,7 @@ router.use(async(req,res,next)=>{try{
 
 }catch(e){next(e);}});
 
+router.use(async(req,res,next)=>{try{if(['/master','/usuarios'].some(p=>req.path===p||req.path.startsWith(p+'/')))return next();await require('../services/sec-datos-empresa').preparar(db);const e=await db.query('SELECT id FROM public.empresas WHERE lower(codigo)=lower($1) AND activo',[req.actor.empresa_codigo||req.actor.empresa]);if(e.rowCount!==1)throw error('Empresa no disponible',403);return db.conEmpresa(e.rows[0].id,()=>next());}catch(e){next(e);}});
 router.use(require('../services/sec-acceso-tarjetas').restringir);
 router.use(require('./distribucion-mecanico-acceso').restringir);
 const admin=(req,res,next)=>['ADMIN','SUPERVISOR'].includes(req.actor.rol)?next():next(error('Acceso restringido',403));

@@ -71,6 +71,9 @@ app.get("/usuarios-test", (req, res) => {
   res.send("USUARIOS TEST OK");
 });
 
+const distribucionSEC=require("./routes/distribucion.routes");
+const contextoComercial=require("./routes/sec-comercial-empresa").middleware(db,distribucionSEC.actorSEC);
+app.use(['/usuarios','/canales','/frecuencias','/clientes','/visitas','/gps-logs','/alertas','/cobertura','/pendientes','/mapa','/dashboard','/rutas','/clientes-extra','/localizador','/reemplazos-ruta','/fotos','/diagnostico-rutas','/diagnostico','/auditoria','/configuracion'],contextoComercial);
 app.use("/usuarios", usuariosRoutes);
 
 app.get("/canales-directo", (req, res) => {
@@ -110,7 +113,7 @@ app.use("/reemplazos-ruta", reemplazosRutaRoutes);
 app.use("/fotos", fotosRoutes);
 app.use("/diagnostico-rutas", diagnosticoRutasRoutes);
 app.use(require("./routes/distribucion-seguimiento-cliente")(db).publicRouter);
-app.use("/distribucion", require("./routes/distribucion.routes"));
+app.use("/distribucion", distribucionSEC);
 const PORT = process.env.PORT || 7890;
 
 app.listen(PORT, () => {

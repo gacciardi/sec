@@ -48,7 +48,7 @@ module.exports=function(db,prepararSeguimiento,options={}){
  }catch(e){await c.query('ROLLBACK');await db.query('UPDATE distribucion.avisos_cercania_config SET ultimo_error=$2 WHERE empresa_id=$1',[empresaId,'No se pudieron actualizar los avisos de cercanía.']).catch(()=>{});throw e;}finally{c.release();}
   if(automatico.habilitado(env))for(const nuevo of nuevos)await emisor.enviar(nuevo);
  }
- async function ciclo(){if(ocupado)return;ocupado=true;try{await preparar();const empresas=await db.query('SELECT empresa_id FROM distribucion.avisos_cercania_config WHERE detectar=true');for(const e of empresas.rows)try{await evaluar(e.empresa_id);}catch{console.error('Avisos de cercanía: no se pudo preparar la consulta de una empresa.');}}catch{console.error('Avisos de cercanía: preparación pendiente.');}finally{ocupado=false;}}
+ async function ciclo(){if(ocupado)return;ocupado=true;try{await preparar();const empresas=await db.query('SELECT empresa_id FROM distribucion.avisos_cercania_config WHERE detectar=true');for(const e of empresas.rows)try{await require('../services/sec-contexto-empresa').distribucion(db,e.empresa_id,()=>evaluar(e.empresa_id));}catch{console.error('Avisos de cercanía: no se pudo preparar la consulta de una empresa.');}}catch{console.error('Avisos de cercanía: preparación pendiente.');}finally{ocupado=false;}}
  router.use(require('./distribucion-informes')(db,preparar,{env}));
  router.use(require('./distribucion-whatsapp-meta')(db,preparar,{env}));
  const acceso=(q,s,n)=>!q.actor?.consulta_comercial&&['ADMIN','SUPERVISOR','OPERADOR'].includes(q.actor?.rol)?n():n(error('Acceso restringido a oficina de Distribución.',403));

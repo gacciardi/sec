@@ -33,7 +33,7 @@ module.exports=function(db,options={}){
  WHERE l.token_hash=$1 AND NOT l.revocado AND l.expira>now() AND r.fecha=(now() AT TIME ZONE 'America/Argentina/Buenos_Aires')::date
  AND c.latitud BETWEEN -90 AND 90 AND c.longitud BETWEEN -180 AND 180
  AND EXISTS(SELECT 1 FROM distribucion.pedidos p WHERE p.empresa_id=l.empresa_id AND p.reparto_id=l.reparto_id AND p.codigo_cliente=l.codigo_cliente)`;
- async function enlace(token){if(!valido(token))throw fail('El seguimiento no está disponible o ya finalizó.',410);await preparar();const d=(await db.query(detalle,[hash(token)])).rows[0];if(!d||d.finalizada||d.caja_cerrada)throw fail('El seguimiento no está disponible o ya finalizó.',410);return d;}
+ async function enlace(token){if(!valido(token))throw fail('El seguimiento no está disponible o ya finalizó.',410);await preparar();const titular=(await db.query('SELECT empresa_id FROM distribucion.seguimiento_cliente_enlaces WHERE token_hash=$1 AND NOT revocado AND expira>now()',[hash(token)])).rows[0];if(!titular)throw fail('El seguimiento no está disponible o ya finalizó.',410);const d=await require('../services/sec-contexto-empresa').distribucion(db,titular.empresa_id,async()=>(await db.query(detalle,[hash(token)])).rows[0]);if(!d||d.finalizada||d.caja_cerrada)throw fail('El seguimiento no está disponible o ya finalizó.',410);return d;}
  async function crearEnlace({empresaId,repartoId,codigoCliente,actorId}){
   await preparar();
   const token=crypto.randomBytes(32).toString('base64url');

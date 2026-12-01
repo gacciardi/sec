@@ -18,4 +18,4 @@ if (
 
 const pool = new Pool(config);
 
-module.exports = pool;
+module.exports = require('../services/sec-contexto-empresa').instalar(pool);

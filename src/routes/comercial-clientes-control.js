@@ -6,7 +6,7 @@ module.exports=function(db,actor,options={}){
  const fail=(m,status=400)=>Object.assign(Error(m),{status});
  let ready,busy=false;
  const key=()=>env.GOOGLE_MAPS_GEOCODING_API_KEY||env.GOOGLE_MAPS_ROUTES_API_KEY;
- async function contexto(q){const a=await actor(q);if(!['ADMIN','SUPERVISOR','OPERADOR'].includes(a.rol)||(!a.es_master&&!a.sectores?.includes('COMERCIAL')))throw fail('Solo personal autorizado de Comercial.',403);
+ async function contexto(q){const a=await actor(q);if(q.secEmpresaPublica)return {...a,codigo:q.secEmpresaPublica.codigo,empresa_publica_id:q.secEmpresaPublica.id,usuario_id:a.usuario_id||a.id};if(!['ADMIN','SUPERVISOR','OPERADOR'].includes(a.rol)||(!a.es_master&&!a.sectores?.includes('COMERCIAL')))throw fail('Solo personal autorizado de Comercial.',403);
  const e=(await db.query('SELECT id,codigo FROM public.empresas WHERE lower(codigo)=lower($1) AND activo',[a.empresa_codigo||a.empresa])).rows;
  if(e.length!==1)throw fail('Empresa no disponible.',403);return {...a,codigo:e[0].codigo,empresa_publica_id:e[0].id,usuario_id:a.usuario_id||a.id};}
  async function preparar(){if(!ready)ready=(async()=>{
@@ -62,6 +62,7 @@ module.exports=function(db,actor,options={}){
  if(!ready){const t=await db.query("SELECT to_regclass('public.comercial_geolocalizaciones') AS tabla");if(!t.rows[0].tabla)return;await preparar();}else await ready;
  c=await db.connect();locked=(await c.query('SELECT pg_try_advisory_lock(73159422) AS ok')).rows[0].ok;if(!locked)return;
  job=(await c.query("SELECT * FROM public.comercial_geolocalizaciones WHERE estado='EN_PROCESO' ORDER BY actualizado_en,creado_en LIMIT 1")).rows[0];if(!job)return;
+ await c.query("SELECT set_config('sec.empresa_id',$1,false)",[job.empresa_id]);
  const item=(await c.query("SELECT * FROM public.comercial_geolocalizaciones_items WHERE proceso_id=$1 AND estado='PENDIENTE' ORDER BY codigo,cliente_id LIMIT 1",[job.id])).rows[0];
  if(!item){await c.query("UPDATE public.comercial_geolocalizaciones SET estado='FINALIZADO',detalle='Búsqueda terminada.',actualizado_en=now() WHERE id=$1",[job.id]);return;}
  let out;
@@ -87,7 +88,7 @@ module.exports=function(db,actor,options={}){
  await c.query("UPDATE public.comercial_geolocalizaciones SET actualizado_en=now() WHERE id=$1",[job.id]);await c.query('COMMIT');
  }catch(e){
  if(c)try{await c.query('ROLLBACK');if(job)await c.query("UPDATE public.comercial_geolocalizaciones SET estado='PAUSADO',detalle=$2,actualizado_en=now() WHERE id=$1",[job.id,e.status?e.message:'El proceso se pausó por un error. Reanudá para volver a intentar.']);}catch{}
- }finally{if(locked)try{await c.query('SELECT pg_advisory_unlock(73159422)');}catch{}c?.release();busy=false;}
+ }finally{if(locked)try{await c.query('SELECT pg_advisory_unlock(73159422)');}catch{}if(c&&job)try{await c.query("SELECT set_config('sec.empresa_id','',false)");}catch{}c?.release();busy=false;}
  }
  if(!options.sinWorker){const timer=setInterval(tick,1500);timer.unref();}
  r.tick=tick;r.contexto=contexto;return r;
