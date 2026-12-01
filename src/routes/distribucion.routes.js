@@ -144,7 +144,7 @@ router.post('/gps-apk/iniciar',wrap(async(req,res)=>{
 
 router.post('/gps-apk/detener',wrap(async(req,res)=>{await db.query('UPDATE distribucion.gps_apk SET activo=false WHERE miembro_id=$1',[req.actor.id]);res.json({ok:true});}));
 
-router.get('/me',wrap(async(req,res)=>{res.json(req.actor);}));
+router.get('/me',wrap(async(req,res)=>{const e=await db.query('SELECT id FROM public.empresas WHERE lower(codigo)=lower($1) AND activo',[req.actor.empresa_codigo||req.actor.empresa]);const logo=e.rowCount?await require('../services/sec-logo-empresa').leer(db,e.rows[0].id):null;res.json({...req.actor,empresa_logo:logo});}));
 
 const soloAdmin=(req,res,next)=>req.actor.rol==='ADMIN'?next():next(error('Solo el administrador puede gestionar usuarios',403));
 router.use(master.router);

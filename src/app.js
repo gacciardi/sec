@@ -37,6 +37,7 @@ app.use('/distribucion/telefonos-clientes/confirmar', express.json({limit:'1mb'}
   if(err?.type==='entity.parse.failed')return res.status(400).json({error:'No se pudo leer la confirmación. Volvé a intentar desde la revisión.'});
   next(err);
 });
+app.use('/distribucion/master/configuracion/empresas',express.json({limit:'3mb'}));
 app.use(express.json());
 
 console.log("APP.JS CARGADO");
