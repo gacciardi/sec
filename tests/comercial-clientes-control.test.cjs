@@ -73,3 +73,22 @@ test('la verificación del Excel continúa al lector de archivos después de aut
  assert.equal(llamado,true);assert.equal(error,undefined);assert.equal(req.controlActor.empresa_publica_id,'empresa');
  }
 });
+
+test('localidades abreviadas y puntuación se normalizan solo para buscar, sin cambiar el maestro',()=>{
+ for(const valor of ['V.DEL PINO','V. del Pino','V del Pino','Virrey del Pino'])assert.equal(control.localidadBusqueda(valor),'Virrey del Pino');
+ for(const valor of ['G.CATAN','G:CATAN','G. Catán','Gonzalez Catan'])assert.equal(control.localidadBusqueda(valor),'González Catán');
+ assert.equal(control.localidadBusqueda('LA FERRERE'),'Gregorio de Laferrere');
+ assert.equal(control.localidadBusqueda('Libertad'),'Libertad');
+ const c={direccion:'AV. LURO 6957',localidad:'V.DEL PINO'};
+ assert.equal(control.consultaDireccion(c),'Avenida LURO 6957, Virrey del Pino, Buenos Aires, Argentina');
+ assert.equal(c.direccion,'AV. LURO 6957');assert.equal(c.localidad,'V.DEL PINO');
+ assert.equal(control.direccionBusqueda('MURGUIONDO 5166'),'MURGUIONDO 5166');
+});
+test('acepta abreviatura equivalente pero rechaza otra ciudad y mantiene coincidencias parciales para revisión',()=>{
+ const r=resultado();r.results[0].address_components[2].long_name='Virrey del Pino';
+ assert.equal(control.elegirResultado(r,{localidad:'V.DEL PINO'}).estado,'LOCALIZADO');
+ assert.equal(control.elegirResultado(r,{localidad:'G.CATAN'}).estado,'REVISAR');
+ r.results[0].partial_match=true;r.results[0].formatted_address='Calle correcta 123, Virrey del Pino';
+ const out=control.elegirResultado(r,{localidad:'V.DEL PINO'});
+ assert.equal(out.estado,'REVISAR');assert.match(out.detalle,/Google sugiere: Calle correcta/);
+});

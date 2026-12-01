@@ -3,6 +3,17 @@ const normal=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').to
 const valida=(lat,lng)=>lat!=null&&lng!=null&&String(lat).trim()!==''&&String(lng).trim()!==''&&Number.isFinite(Number(lat))&&Number.isFinite(Number(lng))&&Number(lat)!==0&&Number(lng)!==0&&Math.abs(Number(lat))<=90&&Math.abs(Number(lng))<=180;
 const coordenadasSQL="(c.latitud IS NOT NULL AND c.longitud IS NOT NULL AND c.latitud<>0 AND c.longitud<>0 AND abs(c.latitud)<=90 AND abs(c.longitud)<=180)";
 const alcanceSQL="(EXISTS(SELECT 1 FROM distribucion.clientes dc JOIN distribucion.empresas de ON de.id=dc.empresa_id WHERE dc.cliente_id=c.id AND lower(de.codigo)=lower($1)) OR EXISTS(SELECT 1 FROM public.usuarios u WHERE u.id=c.vendedor_id AND (u.empresa_id=$2::uuid OR (u.empresa_id IS NULL AND lower($1)='rebesa'))) OR EXISTS(SELECT 1 FROM public.rutas r JOIN public.usuarios u ON u.id=r.vendedor_id WHERE r.id=c.ruta_id AND (u.empresa_id=$2::uuid OR (u.empresa_id IS NULL AND lower($1)='rebesa'))) OR EXISTS(SELECT 1 FROM public.clientes_asignaciones a LEFT JOIN public.rutas r ON r.id=a.ruta_id JOIN public.usuarios u ON u.id=coalesce(a.vendedor_id,r.vendedor_id) WHERE a.cliente_id=c.id AND a.activo AND (u.empresa_id=$2::uuid OR (u.empresa_id IS NULL AND lower($1)='rebesa'))))";
+
+function localidadBusqueda(valor){
+ const original=String(valor??'').trim(),k=normal(original).replace(/[^A-Z0-9]/g,'');
+ const equivalencias={VDELPINO:'Virrey del Pino',VIRREYDELPINO:'Virrey del Pino',GCATAN:'González Catán',GONZALEZCATAN:'González Catán',LAFERRERE:'Gregorio de Laferrere',GLAFERRERE:'Gregorio de Laferrere',GREGORIODELAFERRERE:'Gregorio de Laferrere'};
+ return equivalencias[k]||original;
+}
+function direccionBusqueda(valor){
+ return String(valor??'').trim().replace(/\bAV(?:DA)?\.?\s+/gi,'Avenida ').replace(/\bDR\.?\s+/gi,'Doctor ').replace(/\bGRAL\.?\s+/gi,'General ').replace(/\bPTE\.?\s+/gi,'Presidente ').replace(/\s+/g,' ');
+}
+function consultaDireccion(cliente){return [direccionBusqueda(cliente.direccion),localidadBusqueda(cliente.localidad),'Buenos Aires','Argentina'].filter(Boolean).join(', ');}
+
 function diasFrecuencia(valor){
  const f=require('./clientes-maestro-formato').frecuencia(valor);
  const codigos={LU:['LU'],MA:['MA'],MI:['MI'],JU:['JU'],VI:['VI'],SA:['SA'],DO:['DO'],LUJU:['LU','JU'],MAVI:['MA','VI'],MISA:['MI','SA']};
@@ -41,10 +52,11 @@ function elegirResultado(datos,cliente){
  if(resultados.length!==1)return {estado:'REVISAR',detalle:'Dirección ambigua: hay más de un resultado.'};
  const r=resultados[0],componentes=r.address_components||[],pais=componentes.find(c=>c.types?.includes('country'))?.short_name;
  const numero=componentes.some(c=>c.types?.includes('street_number'));
- const localidades=componentes.filter(c=>c.types?.some(t=>['locality','sublocality','sublocality_level_1','administrative_area_level_2'].includes(t))).flatMap(c=>[normal(c.long_name),normal(c.short_name)]);
- const n=normal(cliente.localidad);
+ const localidades=componentes.filter(c=>c.types?.some(t=>['locality','sublocality','sublocality_level_1','administrative_area_level_2'].includes(t))).flatMap(c=>[normal(localidadBusqueda(c.long_name)),normal(localidadBusqueda(c.short_name))]);
+ const n=normal(localidadBusqueda(cliente.localidad));
+ const sugerencia=r.formatted_address?' Google sugiere: '+r.formatted_address+'.':'';
  if(r.partial_match||pais!=='AR'||!numero||!['ROOFTOP','RANGE_INTERPOLATED'].includes(r.geometry?.location_type)||!localidades.includes(n)||!valida(r.geometry?.location?.lat,r.geometry?.location?.lng))
-  return {estado:'REVISAR',detalle:'La coincidencia no es suficientemente precisa para guardar automáticamente.'};
+  return {estado:'REVISAR',detalle:'La coincidencia no es suficientemente precisa para guardar automáticamente.'+sugerencia};
  return {estado:'LOCALIZADO',detalle:r.geometry.location_type==='ROOFTOP'?'Ubicación localizada por dirección.':'Ubicación estimada por altura de calle.',latitud:r.geometry.location.lat,longitud:r.geometry.location.lng};
 }
-module.exports={normal,valida,coordenadasSQL,alcanceSQL,diasFrecuencia,comparar,elegirResultado};
+module.exports={localidadBusqueda,direccionBusqueda,consultaDireccion,normal,valida,coordenadasSQL,alcanceSQL,diasFrecuencia,comparar,elegirResultado};

@@ -59,7 +59,7 @@ module.exports=function(db,actor,options={}){
  else if(!item.direccion?.trim()||!item.localidad?.trim())out={estado:'REVISAR',detalle:'Falta dirección o localidad en el maestro.'};
  else{
  if(!key())throw fail('Falta habilitar Google Geocoding API en SEC.',503);
- const params=new URLSearchParams({address:[item.direccion,item.localidad,'Argentina'].join(', '),components:'country:AR',language:'es',key:key()});
+ const params=new URLSearchParams({address:control.consultaDireccion(item),components:'country:AR',language:'es',key:key()});
  let response;try{response=await fetcher('https://maps.googleapis.com/maps/api/geocode/json?'+params,{signal:AbortSignal.timeout(15000)});}catch{throw fail('No se pudo consultar Google. El proceso quedó pausado; podés reanudarlo.',503);}
  if(!response.ok)throw fail('Google no está disponible. El proceso quedó pausado.',503);
  out=control.elegirResultado(await response.json(),item);
