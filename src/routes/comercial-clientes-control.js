@@ -18,8 +18,8 @@ module.exports=function(db,actor,options={}){
  async function listado(a){return (await db.query("SELECT c.id,c.codigo_cliente,c.nombre,c.direccion,c.localidad,c.latitud,c.longitud FROM public.clientes c WHERE c.deleted_at IS NULL AND c.activo AND "+scope+" AND NOT "+control.coordenadasSQL+" ORDER BY c.codigo_cliente,c.id",[a.codigo,a.empresa_publica_id])).rows;}
  async function estado(a,id){
  const p=(await db.query('SELECT id,estado,detalle,creado_en,actualizado_en FROM public.comercial_geolocalizaciones WHERE empresa_id=$1 AND ($2::uuid IS NULL OR id=$2) ORDER BY creado_en DESC LIMIT 1',[a.empresa_publica_id,id||null])).rows[0];if(!p)return {proceso:null,filas:[]};
- const filas=(await db.query('SELECT codigo,nombre,direccion,localidad,estado,detalle,latitud,longitud FROM public.comercial_geolocalizaciones_items WHERE proceso_id=$1 ORDER BY codigo,nombre',[p.id])).rows;
- return {proceso:p,filas,total:filas.length,pendientes:filas.filter(x=>x.estado==='PENDIENTE').length,localizados:filas.filter(x=>x.estado==='LOCALIZADO').length,revisar:filas.filter(x=>x.estado==='REVISAR').length,omitidos:filas.filter(x=>x.estado==='OMITIDO').length};}
+ const filas=(await db.query('SELECT cliente_id,codigo,nombre,direccion,localidad,estado,detalle,latitud,longitud FROM public.comercial_geolocalizaciones_items WHERE proceso_id=$1 ORDER BY codigo,nombre',[p.id])).rows;
+ return {proceso:p,filas:filas.map(f=>({...f,sugerencia:require('../services/comercial-sugerencias').textoSugerido(f.detalle)})),total:filas.length,pendientes:filas.filter(x=>x.estado==='PENDIENTE').length,localizados:filas.filter(x=>x.estado==='LOCALIZADO').length,revisar:filas.filter(x=>x.estado==='REVISAR').length,omitidos:filas.filter(x=>x.estado==='OMITIDO').length};}
  r.get('/comercial/clientes-control/sin-coordenadas',wrap(async(q,s)=>{const a=await contexto(q);s.set('Cache-Control','no-store').json({filas:await listado(a)});}));
  r.post('/comercial/clientes-control/localizar',wrap(async(q,s)=>{
  const a=await contexto(q);if(!key())throw fail('Falta habilitar la búsqueda de direcciones de Google en SEC.',503);await preparar();
@@ -35,6 +35,18 @@ module.exports=function(db,actor,options={}){
  r.get('/comercial/clientes-control/localizar',wrap(async(q,s)=>{const a=await contexto(q);await preparar();s.set('Cache-Control','no-store').json(await estado(a));}));
  r.post('/comercial/clientes-control/localizar/:id/estado',wrap(async(q,s)=>{const a=await contexto(q);if(!['EN_PROCESO','PAUSADO'].includes(q.body?.estado))throw fail('Estado inválido.');await preparar();
  const c=await db.connect();try{await c.query('BEGIN');await c.query('SELECT pg_advisory_xact_lock(73159422)');const out=await c.query("UPDATE public.comercial_geolocalizaciones SET estado=$3,detalle='',actualizado_en=now() WHERE id=$1 AND empresa_id=$2 AND estado IN('EN_PROCESO','PAUSADO') RETURNING id",[q.params.id,a.empresa_publica_id,q.body.estado]);if(!out.rowCount)throw fail('Proceso no disponible.',404);await c.query('COMMIT');}catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}s.json({ok:true});}));
+
+ r.post('/comercial/clientes-control/localizar/:id/clientes/:cliente/utilizar',wrap(async(q,s)=>{
+ const a=await contexto(q);await preparar();
+ const out=await require('../services/comercial-sugerencias').aplicar(db,a,q.params.id,q.params.cliente,async item=>{
+ if(!key())throw fail('Falta habilitar Google Geocoding API en SEC.',503);
+ const params=new URLSearchParams({address:control.consultaDireccion(item),components:'country:AR',language:'es',key:key()});
+ let response;try{response=await fetcher('https://maps.googleapis.com/maps/api/geocode/json?'+params,{signal:AbortSignal.timeout(15000)});}catch{throw fail('No se pudo recuperar la sugerencia de Google. Volvé a intentar.',503);}
+ if(!response.ok)throw fail('Google no está disponible. Volvé a intentar.',503);
+ return response.json();
+ });s.set('Cache-Control','no-store').json(out);
+ }));
+
  const upload=options.upload||require('multer')({storage:require('multer').memoryStorage(),limits:{fileSize:15*1024*1024,files:1}});
  r.post('/comercial/clientes-control/maestro/hojas',wrap(async(q,s,n)=>{q.controlActor=await contexto(q);n();}),upload.single('archivo'),wrap(async(q,s)=>{
  if(!q.file)throw fail('Elegí el archivo del maestro.');const w=require('xlsx').read(q.file.buffer,{type:'buffer'});s.json({hojas:w.SheetNames});}));
