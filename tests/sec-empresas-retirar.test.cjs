@@ -48,3 +48,17 @@ test('solo Master puede eliminar o restaurar empresas',async()=>{
  assert.equal(error.status,403);
  }
 });
+
+test('las dos respuestas iniciales automáticas no bloquean; una respuesta personalizada sí',async()=>{
+ for(const personalizada of [false,true]){
+ let verificada=false;
+ const c={query:async(sql,p)=>{
+ if(sql.startsWith('SELECT DISTINCT'))return {rows:[{esquema:'distribucion',tabla:'oficina_respuestas',columna:'empresa_id',tipo:'empresa'}]};
+ assert.match(sql,/AND NOT \(activo=true AND/);assert.match(sql,/codigo='ESPERAR' AND nombre='Esperar en el cliente'/);assert.match(sql,/codigo='CONTINUAR' AND nombre='Seguir a otro cliente'/);assert.deepEqual(p[0],[id,dist]);verificada=true;
+ return {rows:[{usado:personalizada}]};
+ }};
+ const run=servicio.verificarSinUso(c,{id,codigo:'prueba'},[{id:dist}],[]);
+ if(personalizada)await assert.rejects(run,e=>e.status===409);else await run;
+ assert.equal(verificada,true);
+ }
+});

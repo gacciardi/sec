@@ -13,7 +13,8 @@ async function verificarSinUso(c,empresa,distribucion,sectores){
  if(ignorar.has(ref.esquema+'.'+ref.tabla))continue;
  const valores=ref.tipo==='sector'?sids:ids;if(ref.tipo!=='codigo'&&!valores.length)continue;
  const columna=ident(ref.columna),condicion=ref.tipo==='codigo'?'lower('+columna+')=lower($1)':columna+'=ANY($1::uuid[])';
- const uso=await c.query('SELECT EXISTS(SELECT 1 FROM '+ident(ref.esquema)+'.'+ident(ref.tabla)+' WHERE '+condicion+') AS usado',[ref.tipo==='codigo'?empresa.codigo:valores]);
+ const predeterminadas=ref.esquema==='distribucion'&&ref.tabla==='oficina_respuestas'?" AND NOT (activo=true AND ((codigo='ESPERAR' AND nombre='Esperar en el cliente') OR (codigo='CONTINUAR' AND nombre='Seguir a otro cliente')))":'';
+ const uso=await c.query('SELECT EXISTS(SELECT 1 FROM '+ident(ref.esquema)+'.'+ident(ref.tabla)+' WHERE '+condicion+predeterminadas+') AS usado',[ref.tipo==='codigo'?empresa.codigo:valores]);
  if(uso.rows[0].usado)throw fail('No se puede eliminar: la empresa ya tiene datos asociados ('+ref.tabla+'). Se conservan sus registros.',409);
  }
 }
