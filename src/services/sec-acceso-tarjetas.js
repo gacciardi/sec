@@ -10,7 +10,7 @@ const reglas={
  'rendicion-chofer':[['GET',/^\/(?:pedidos|repartos|rendicion\/(?:entregas|cobros))$/]],
  rendicion:[['GET',/^\/(?:pedidos|visitas|repartos|conductores|rendicion\/(?:entregas|cobros|cierres-caja|cierre-caja|catalogos\/(?:motivos|medios)))$/],['POST',/^\/rendicion\/cierre-caja$/]],
  estadisticas:[['GET',/^\/estadisticas$/]],
- alertas:[['GET',/^\/(?:alertas-conductor|oficina\/(?:respuestas|solicitudes)|mantenimiento\/(?:mecanicos|asistencias))$/],['POST',/^\/(?:alertas-conductor\/[0-9]+\/(?:confirmar|resolver|derivar-mecanico)|oficina\/solicitudes\/[0-9]+\/(?:confirmar|responder)|mantenimiento\/asistencias\/[0-9]+\/confirmar)$/i]]
+ alertas:[['GET',/^\/(?:alertas-conductor|alertas-operativas|oficina\/(?:respuestas|solicitudes)|mantenimiento\/(?:mecanicos|asistencias))$/],['POST',/^\/(?:alertas-conductor\/[0-9]+\/(?:confirmar|resolver|derivar-mecanico)|oficina\/solicitudes\/[0-9]+\/(?:confirmar|responder)|mantenimiento\/asistencias\/[0-9]+\/confirmar)$/i]]
 };
 function permitido(destinos,method,path){
  const p=String(path).split('?')[0].replace(/\/+$/,'')||'/';
