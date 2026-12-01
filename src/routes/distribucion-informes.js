@@ -9,6 +9,14 @@ module.exports=function(db,prepararBase,options={}){
  r.use('/informes-rendimiento',acceso);
  r.put('/informes-rendimiento/config',wrap(async(q,s)=>{const minutos=q.body?.detencion_minutos;if(!Number.isInteger(minutos)||minutos<5||minutos>240)throw Object.assign(Error('Ingresá entre 5 y 240 minutos.'),{status:400});await preparar();await db.query('INSERT INTO distribucion.informes_config(empresa_id,detencion_minutos,actor_id) VALUES($1,$2,$3) ON CONFLICT(empresa_id) DO UPDATE SET detencion_minutos=excluded.detencion_minutos,actor_id=excluded.actor_id,actualizado_en=now()',[q.actor.empresa_id,minutos,q.actor.id]);s.json({ok:true});}));
 
+
+ r.get('/informes-rendimiento/fallidos',wrap(async(q,s)=>{
+  const hoy=new Date().toLocaleDateString('en-CA',{timeZone:'America/Argentina/Buenos_Aires'});
+  await preparar();await require('../services/whatsapp-confirmaciones-sec').preparar(db);
+  const datos=await require('../services/whatsapp-fallidos-informe').listar(db,q.actor.empresa_id,q.query.desde||hoy,q.query.hasta||q.query.desde||hoy);
+  s.set('Cache-Control','no-store').json({...datos,generado_en:new Date().toISOString()});
+ }));
+
  r.get('/informes-rendimiento/mensajes',wrap(async(q,s)=>{
   const hoy=new Date().toLocaleDateString('en-CA',{timeZone:'America/Argentina/Buenos_Aires'});
   const [desde,hasta]=periodo(q.query.desde||hoy,q.query.hasta||q.query.desde||hoy);
