@@ -214,6 +214,10 @@ router.get("/vendedores", async (req, res) => {
         u.id AS vendedor_id,
         u.nombre || ' ' || u.apellido AS vendedor,
         u.legajo,
+        ARRAY(SELECT r.nombre FROM rutas r LEFT JOIN LATERAL (
+ SELECT rr.vendedor_reemplazo_id FROM reemplazos_ruta rr WHERE rr.ruta_id=r.id AND rr.activo=true
+ AND CURRENT_DATE BETWEEN rr.fecha_desde AND rr.fecha_hasta ORDER BY rr.created_at DESC LIMIT 1
+ ) reemplazo ON true WHERE r.activo=true AND COALESCE(reemplazo.vendedor_reemplazo_id,r.vendedor_id)=u.id) AS rutas,
         COALESCE(p.programados,0) AS programados,
         COALESCE(v.visitados,0) AS visitados,
         lg.fecha_hora AS ultimo_gps,
@@ -260,6 +264,7 @@ router.get("/vendedores", async (req, res) => {
         vendedor_id: r.vendedor_id,
         vendedor: r.vendedor,
         legajo: r.legajo,
+        rutas: r.rutas || [],
         programados,
         visitados,
         pendientes,
