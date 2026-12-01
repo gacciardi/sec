@@ -63,3 +63,13 @@ test('un cambio concurrente de coordenadas no se sobrescribe ni genera historial
  }};
  const r=factory(db,async()=>actor,{sinWorker:true,upload,env:{GOOGLE_MAPS_GEOCODING_API_KEY:'solo-test'},fetch:async()=>({ok:true,json:async()=>resultado()})});await r.tick();assert.equal(updates,1);assert.equal(historial,0);
 });
+
+test('la verificación del Excel continúa al lector de archivos después de autorizar al operador',async()=>{
+ const db={query:async()=>({rows:[{id:'empresa',codigo:'REBESA'}]})};
+ const r=factory(db,async()=>actor,{sinWorker:true,upload});
+ for(const path of ['/comercial/clientes-control/maestro/hojas','/comercial/clientes-control/verificacion']){
+ const capa=r.stack.find(x=>x.route?.path===path);let llamado=false,error;
+ const req={};await capa.route.stack[0].handle(req,{},e=>{llamado=true;error=e;});
+ assert.equal(llamado,true);assert.equal(error,undefined);assert.equal(req.controlActor.empresa_publica_id,'empresa');
+ }
+});

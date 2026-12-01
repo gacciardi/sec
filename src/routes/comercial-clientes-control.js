@@ -2,7 +2,7 @@
 const control=require('../services/comercial-clientes-control'),crypto=require('node:crypto');
 module.exports=function(db,actor,options={}){
  const r=require('express').Router(),env=options.env||process.env,fetcher=options.fetch||fetch;
- const wrap=f=>(q,s,n)=>Promise.resolve().then(()=>f(q,s)).catch(n);
+ const wrap=f=>(q,s,n)=>Promise.resolve().then(()=>f(q,s,n)).catch(n);
  const fail=(m,status=400)=>Object.assign(Error(m),{status});
  let ready,busy=false;
  const key=()=>env.GOOGLE_MAPS_GEOCODING_API_KEY||env.GOOGLE_MAPS_ROUTES_API_KEY;
