@@ -122,7 +122,7 @@ router.get(
         FROM usuarios u
 
         LEFT JOIN LATERAL (
-          SELECT sv.* FROM sesiones_vendedores sv
+          SELECT sv.*,sv.id AS sesion_id FROM sesiones_vendedores sv
           WHERE sv.vendedor_id=u.id ORDER BY sv.inicio_sesion DESC LIMIT 1
         ) s ON true
         LEFT JOIN LATERAL (
