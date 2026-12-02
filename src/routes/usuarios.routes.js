@@ -44,45 +44,6 @@ router.get(
     try {
       const result = await db.query(
         `
-        WITH ultimo_gps AS (
-          SELECT DISTINCT ON (
-            g.vendedor_id
-          )
-            g.vendedor_id,
-            g.latitud,
-            g.longitud,
-            g.precision_metros,
-            g.velocidad,
-            g.fecha_hora
-
-          FROM gps_logs g
-
-          ORDER BY
-            g.vendedor_id,
-            g.fecha_hora DESC
-        ),
-
-        ultima_sesion AS (
-          SELECT DISTINCT ON (
-            s.vendedor_id
-          )
-            s.id AS sesion_id,
-            s.vendedor_id,
-            s.inicio_sesion,
-            s.primer_gps,
-            s.primer_movimiento,
-            s.primer_cliente,
-            s.ultimo_gps,
-            s.cierre_sesion,
-            s.estado
-
-          FROM sesiones_vendedores s
-
-          ORDER BY
-            s.vendedor_id,
-            s.inicio_sesion DESC
-        )
-
         SELECT
           u.id AS vendedor_id,
 
@@ -160,11 +121,14 @@ router.get(
 
         FROM usuarios u
 
-        LEFT JOIN ultima_sesion s
-          ON s.vendedor_id = u.id
-
-        LEFT JOIN ultimo_gps g
-          ON g.vendedor_id = u.id
+        LEFT JOIN LATERAL (
+          SELECT sv.* FROM sesiones_vendedores sv
+          WHERE sv.vendedor_id=u.id ORDER BY sv.inicio_sesion DESC LIMIT 1
+        ) s ON true
+        LEFT JOIN LATERAL (
+          SELECT gl.* FROM gps_logs gl
+          WHERE gl.vendedor_id=u.id ORDER BY gl.fecha_hora DESC LIMIT 1
+        ) g ON true
 
         WHERE u.deleted_at IS NULL
           AND u.activo = true

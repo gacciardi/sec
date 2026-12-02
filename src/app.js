@@ -41,6 +41,7 @@ app.use('/distribucion/master/configuracion/empresas',express.json({limit:'3mb'}
 app.use(express.json());
 
 console.log("APP.JS CARGADO");
+setTimeout(()=>require('./services/sec-optimizar-consultas')().catch(e=>console.error('Optimización pendiente:',e.message)),1000);
 
 // Ajuste provisional solicitado el 01/12: se audita y se ejecuta una sola vez.
 setTimeout(()=>require('./services/clientes-rotacion-ajuste-diciembre').aplicar(db)

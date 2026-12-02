@@ -2,7 +2,10 @@ const { Pool } = require("pg");
 require("dotenv").config();
 
 const config = {
-  connectionString: process.env.DATABASE_URL
+  connectionString: process.env.DATABASE_URL,
+  connectionTimeoutMillis: 8000,
+  statement_timeout: 12000,
+  idle_in_transaction_session_timeout: 30000
 };
 
 // Si estamos en Render, usa SSL.
