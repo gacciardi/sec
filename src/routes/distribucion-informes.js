@@ -4,7 +4,7 @@ const distancia=require('../services/distribucion-aviso-cercania').distanciaMetr
 module.exports=function(db,prepararBase,options={}){
  const r=require('express').Router(),env=options.env||process.env;let ready;
  async function preparar(){if(!ready)ready=(async()=>{await prepararBase();await db.query(`CREATE TABLE IF NOT EXISTS distribucion.informes_config(empresa_id uuid PRIMARY KEY REFERENCES distribucion.empresas(id),detencion_minutos integer NOT NULL DEFAULT 15 CHECK(detencion_minutos BETWEEN 5 AND 240),actualizado_en timestamptz NOT NULL DEFAULT now(),actor_id uuid)`);})().catch(e=>{ready=null;throw e;});await ready;}
- const wrap=f=>(q,s,n)=>Promise.resolve().then(()=>f(q,s)).catch(n);
+ const wrap=f=>(q,s,n)=>Promise.resolve().then(()=>f(q,s)).catch(e=>n(e.code==='57014'?Object.assign(Error('El informe tardó demasiado. Volvé a consultar o elegí un período más corto.'),{status:503}):e));
  const acceso=(q,s,n)=>!q.actor?.consulta_comercial&&['ADMIN','SUPERVISOR','OPERADOR'].includes(q.actor?.rol)?n():n(Object.assign(Error('Solo oficina de Distribución.'),{status:403}));
  r.use('/informes-rendimiento',acceso);
  r.put('/informes-rendimiento/config',wrap(async(q,s)=>{const minutos=q.body?.detencion_minutos;if(!Number.isInteger(minutos)||minutos<5||minutos>240)throw Object.assign(Error('Ingresá entre 5 y 240 minutos.'),{status:400});await preparar();await db.query('INSERT INTO distribucion.informes_config(empresa_id,detencion_minutos,actor_id) VALUES($1,$2,$3) ON CONFLICT(empresa_id) DO UPDATE SET detencion_minutos=excluded.detencion_minutos,actor_id=excluded.actor_id,actualizado_en=now()',[q.actor.empresa_id,minutos,q.actor.id]);s.json({ok:true});}));
@@ -53,7 +53,22 @@ module.exports=function(db,prepararBase,options={}){
   const gps=(await db.query(`SELECT g.conductor_id,g.fecha,g.latitud,g.longitud,g.precision_metros,g.velocidad FROM distribucion.gps g WHERE g.empresa_id=$1 AND g.fecha>=($2::date::timestamp AT TIME ZONE 'America/Argentina/Buenos_Aires') AND g.fecha<(($3::date+1)::timestamp AT TIME ZONE 'America/Argentina/Buenos_Aires') AND EXISTS(SELECT 1 FROM distribucion.repartos r WHERE r.empresa_id=g.empresa_id AND r.conductor_id=g.conductor_id AND r.fecha=(g.fecha AT TIME ZONE 'America/Argentina/Buenos_Aires')::date) ORDER BY g.fecha LIMIT 100001`,args)).rows;
   const sat=tablas.cusat?(await db.query(`SELECT p.vehiculo_id,p.reporte AS fecha,p.latitud,p.longitud,p.velocidad FROM distribucion.cusat_puntos p WHERE p.empresa_id=$1 AND p.reporte>=($2::date::timestamp AT TIME ZONE 'America/Argentina/Buenos_Aires') AND p.reporte<(($3::date+1)::timestamp AT TIME ZONE 'America/Argentina/Buenos_Aires') AND EXISTS(SELECT 1 FROM distribucion.repartos r WHERE r.empresa_id=p.empresa_id AND r.principal_id=p.vehiculo_id AND r.fecha=(p.reporte AT TIME ZONE 'America/Argentina/Buenos_Aires')::date) ORDER BY p.reporte LIMIT 100001`,args)).rows:[];
   if(gps.length>100000||sat.length>100000)throw Object.assign(Error('Hay demasiados puntos GPS. Elegí un período más corto.'),{status:400});
-  const clientes=(await db.query(`SELECT DISTINCT r.principal_id AS vehiculo_id,r.fecha::text,dc.codigo,c.nombre,c.latitud,c.longitud FROM distribucion.repartos r JOIN distribucion.pedidos p ON p.empresa_id=r.empresa_id AND p.reparto_id=r.id JOIN distribucion.clientes dc ON dc.empresa_id=p.empresa_id AND dc.codigo=p.codigo_cliente JOIN public.clientes c ON c.id=dc.cliente_id AND c.deleted_at IS NULL WHERE r.empresa_id=$1 AND r.fecha BETWEEN $2::date AND $3::date AND c.latitud BETWEEN -90 AND 90 AND c.longitud BETWEEN -180 AND 180`,args)).rows;
+  // Resolver primero las entregas del período evita multiplicar todo el padrón por cada reparto.
+  const clientes=(await db.query(`WITH entregas AS MATERIALIZED (
+   SELECT DISTINCT r.principal_id AS vehiculo_id,r.fecha,dc.codigo,dc.cliente_id
+   FROM distribucion.repartos r
+   JOIN distribucion.pedidos p ON p.empresa_id=r.empresa_id AND p.reparto_id=r.id
+   JOIN distribucion.clientes dc ON dc.empresa_id=p.empresa_id AND dc.codigo=p.codigo_cliente
+   WHERE r.empresa_id=$1 AND r.fecha BETWEEN $2::date AND $3::date
+  )
+  SELECT e.vehiculo_id,e.fecha::text,e.codigo,c.nombre,c.latitud,c.longitud
+  FROM entregas e
+  JOIN LATERAL (
+   SELECT c.nombre,c.latitud,c.longitud FROM public.clientes c
+   WHERE c.id=e.cliente_id AND c.deleted_at IS NULL
+     AND c.latitud BETWEEN -90 AND 90 AND c.longitud BETWEEN -180 AND 180
+   LIMIT 1
+  ) c ON true`,args)).rows;
   const detencionesLista=[],camiones=[],grupos=new Map();for(const p of plan){const k=p.vehiculo_id+':'+p.fecha;if(!grupos.has(k))grupos.set(k,[]);grupos.get(k).push(p);}
   for(const viajes of grupos.values()){
    const p=viajes[0],f=origenes.get(p.vehiculo_id),raw=f?.fuente==='CUSAT'?sat.filter(x=>x.vehiculo_id===p.vehiculo_id):gps.filter(x=>viajes.some(v=>v.conductor_id===x.conductor_id));
