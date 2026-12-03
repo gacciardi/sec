@@ -5,6 +5,7 @@ const catalogo={
  clientes:{sector:'COMERCIAL',titulo:'Clientes y asignaciones',fecha:false,columnas:{codigo:campo('Código'),cliente:campo('Cliente'),direccion:campo('Dirección'),localidad:campo('Localidad'),ruta:campo('Ruta'),vendedor:campo('Vendedor'),modalidad:campo('Atención'),frecuencia:campo('Día de visita'),estado:campo('Estado'),ejecucion:campo('Ejecución'),coordenadas:campo('Tiene coordenadas')}},
  visitas:{sector:'COMERCIAL',titulo:'Visitas registradas',fecha:true,columnas:{fecha:campo('Fecha','fecha'),codigo:campo('Código'),cliente:campo('Cliente'),vendedor:campo('Vendedor'),legajo:campo('Legajo'),llegada:campo('Llegada'),salida:campo('Salida'),minutos:campo('Permanencia (min)','numero'),geocerca:campo('Dentro de geocerca')}},
  entregas:{sector:'DISTRIBUCION',titulo:'Entregas y pedidos',fecha:true,columnas:{fecha:campo('Fecha','fecha'),despacho:campo('Despacho'),interno:campo('Interno'),chofer:campo('Chofer'),codigo:campo('Código cliente'),cliente:campo('Cliente'),estado:campo('Resultado'),pedido:campo('Importe pedido','numero'),entregado:campo('Importe entregado','numero'),rechazado:campo('Importe descontado','numero'),ayudante:campo('Cobró ayudante')}},
+ gps:{sector:'DISTRIBUCION',titulo:'Camiones y reporte GPS',fecha:false,columnas:{interno:campo('Interno'),patente:campo('Patente'),chofer:campo('Chofer de hoy'),fuente:campo('Fuente GPS'),estado:campo('Estado del reporte'),ultimo:campo('Último reporte'),minutos:campo('Minutos sin reportar','numero')}},
  cobros:{sector:'DISTRIBUCION',titulo:'Cobros registrados',fecha:true,columnas:{fecha:campo('Fecha','fecha'),despacho:campo('Despacho'),chofer:campo('Chofer'),codigo:campo('Código cliente'),cliente:campo('Cliente'),medio:campo('Forma de pago'),importe:campo('Importe','numero'),ayudante:campo('Cobró ayudante')}},
  mensajes:{sector:'DISTRIBUCION',titulo:'Avisos de cercanía',fecha:true,columnas:{fecha:campo('Fecha','fecha'),despacho:campo('Despacho'),interno:campo('Interno'),codigo:campo('Código cliente'),cliente:campo('Cliente'),telefono:campo('Teléfono'),fuente:campo('Fuente GPS'),distancia:campo('Distancia (m)','numero'),estado:campo('Estado del envío'),detectado:campo('Detectado')}}
 };
@@ -17,6 +18,50 @@ function construir(b,contexto){b=validar(b);const d=catalogo[b.dataset],params=[
  if(b.dataset==='visitas')base=`SELECT v.fecha::text AS fecha,c.codigo_cliente::text AS codigo,c.nombre AS cliente,${nombre} AS vendedor,u.legajo::text,coalesce(v.hora_llegada::text,'') AS llegada,coalesce(v.hora_salida::text,'') AS salida,round(coalesce(v.permanencia_segundos,0)::numeric/60,1) AS minutos,CASE WHEN v.dentro_geocerca THEN 'Sí' ELSE 'No' END AS geocerca FROM public.visitas v JOIN public.clientes c ON c.id=v.cliente_id JOIN public.usuarios u ON u.id=v.vendedor_id JOIN public.empresas e ON lower(e.codigo)=lower($1) AND e.activo WHERE c.deleted_at IS NULL AND (u.empresa_id=e.id OR (u.empresa_id IS NULL AND lower(e.codigo)='rebesa'))`;
  if(propio&&d.sector==='COMERCIAL'){params.push(contexto.usuario_id);base+=' AND u.id=$'+params.length+'::uuid';}
  if(d.sector==='DISTRIBUCION'){
+
+  if(b.dataset==='gps'){
+   params.push(process.env.CUSAT_EMPRESA_CODIGO||'',!!(process.env.CUSAT_API_CODE&&process.env.CUSAT_PHONE));
+   base=`SELECT v.interno::text,v.patente,asignacion.chofer,
+    CASE f.fuente WHEN 'CUSAT' THEN 'Cusat' ELSE 'Teléfono' END AS fuente,
+    CASE WHEN punto.fecha IS NULL THEN 'Sin reporte'
+     WHEN punto.fecha BETWEEN now()-interval '5 minutes' AND now() THEN 'Reportando'
+     ELSE 'Sin señal reciente' END AS estado,
+    to_char(punto.fecha AT TIME ZONE 'America/Argentina/Buenos_Aires','YYYY-MM-DD HH24:MI:SS') AS ultimo,
+    round((extract(epoch FROM(now()-punto.fecha))/60)::numeric,1) AS minutos
+   FROM distribucion.vehiculos v JOIN distribucion.empresas e ON e.id=v.empresa_id AND lower(e.codigo)=lower($1) AND e.activo
+   LEFT JOIN distribucion.vehiculo_fuente_gps configuracion ON configuracion.empresa_id=v.empresa_id AND configuracion.vehiculo_id=v.id
+   CROSS JOIN LATERAL(SELECT coalesce(configuracion.fuente,CASE WHEN lower(e.codigo)=lower($2) AND $3::boolean THEN 'CUSAT' ELSE 'CELULAR' END) AS fuente) f
+   LEFT JOIN LATERAL(
+    SELECT string_agg(DISTINCT trim(coalesce(u.nombre,'')||' '||coalesce(u.apellido,'')),', ') AS chofer
+    FROM distribucion.repartos r JOIN distribucion.miembros u ON u.empresa_id=r.empresa_id AND u.id=r.conductor_id
+    WHERE r.empresa_id=v.empresa_id AND r.principal_id=v.id AND r.fecha=(now() AT TIME ZONE 'America/Argentina/Buenos_Aires')::date
+   ) asignacion ON true
+   LEFT JOIN LATERAL(
+    SELECT p.reporte AS fecha FROM distribucion.cusat_puntos p
+    WHERE f.fuente='CUSAT' AND p.empresa_id=v.empresa_id AND p.vehiculo_id=v.id
+     AND (configuracion.actualizado_en IS NULL OR p.reporte>=configuracion.actualizado_en)
+     AND p.reporte<=now() ORDER BY p.reporte DESC LIMIT 1
+   ) cp ON true
+   LEFT JOIN LATERAL(
+    SELECT g.fecha FROM (
+     SELECT DISTINCT r.conductor_id,r.fecha FROM distribucion.repartos r
+     WHERE f.fuente='CELULAR' AND r.empresa_id=v.empresa_id AND r.principal_id=v.id
+      AND r.fecha=(now() AT TIME ZONE 'America/Argentina/Buenos_Aires')::date
+      AND NOT EXISTS(SELECT 1 FROM distribucion.repartos otro
+       WHERE otro.empresa_id=v.empresa_id AND otro.conductor_id=r.conductor_id
+        AND otro.fecha=r.fecha AND otro.principal_id IS NOT NULL AND otro.principal_id<>v.id)
+    ) conductor
+    CROSS JOIN LATERAL(
+     SELECT p.fecha FROM distribucion.gps p WHERE p.empresa_id=v.empresa_id AND p.conductor_id=conductor.conductor_id
+      AND p.fecha>=conductor.fecha::timestamp AT TIME ZONE 'America/Argentina/Buenos_Aires' AND p.fecha<=now()
+      AND (configuracion.actualizado_en IS NULL OR p.fecha>=configuracion.actualizado_en)
+     ORDER BY p.fecha DESC LIMIT 1
+    ) g ORDER BY g.fecha DESC LIMIT 1
+   ) celular ON true
+   CROSS JOIN LATERAL(SELECT coalesce(cp.fecha,celular.fecha) AS fecha) punto
+   WHERE v.activo AND v.tipo IN('camion','tractor','pickup')`;
+  }
+
   const comun=` JOIN distribucion.repartos r ON r.empresa_id=p.empresa_id AND r.id=p.reparto_id JOIN distribucion.empresas e ON e.id=r.empresa_id AND lower(e.codigo)=lower($1) AND e.activo LEFT JOIN distribucion.miembros u ON u.empresa_id=r.empresa_id AND u.id=r.conductor_id LEFT JOIN distribucion.vehiculos v ON v.empresa_id=r.empresa_id AND v.id=r.principal_id`;
   if(b.dataset==='entregas')base=`SELECT r.fecha::text AS fecha,r.despacho::text,v.interno::text,${nombre} AS chofer,p.codigo_cliente AS codigo,p.nombre_cliente AS cliente,coalesce(re.estado,'PENDIENTE') AS estado,p.importe AS pedido,coalesce(re.importe_entregado,0) AS entregado,coalesce(re.importe_rechazado,0) AS rechazado,CASE WHEN re.cobrado_por_ayudante THEN 'Sí' ELSE 'No' END AS ayudante FROM (SELECT empresa_id,reparto_id,codigo_cliente,max(nombre_cliente) AS nombre_cliente,sum(importe) AS importe FROM distribucion.pedidos GROUP BY empresa_id,reparto_id,codigo_cliente) p`+comun+` LEFT JOIN distribucion.rendicion_entregas re ON re.empresa_id=p.empresa_id AND re.reparto_id=p.reparto_id AND re.codigo_cliente=p.codigo_cliente`;
   if(b.dataset==='cobros')base=`SELECT r.fecha::text AS fecha,r.despacho::text,${nombre} AS chofer,re.codigo_cliente AS codigo,p.nombre_cliente AS cliente,co.medio_nombre AS medio,co.importe,CASE WHEN re.cobrado_por_ayudante THEN 'Sí' ELSE 'No' END AS ayudante FROM distribucion.rendicion_cobros co JOIN distribucion.rendicion_entregas re ON re.empresa_id=co.empresa_id AND re.id=co.rendicion_entrega_id JOIN (SELECT empresa_id,reparto_id,codigo_cliente,max(nombre_cliente) AS nombre_cliente FROM distribucion.pedidos GROUP BY empresa_id,reparto_id,codigo_cliente) p ON p.empresa_id=re.empresa_id AND p.reparto_id=re.reparto_id AND p.codigo_cliente=re.codigo_cliente`+comun;
