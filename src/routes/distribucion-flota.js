@@ -71,9 +71,9 @@ function crearCamionesCusatSEC(db,options={}){
  const r=require('express').Router(),cache=new Map(),pendientes=new Map(),env=options.env||process.env,obtener=options.consultar||consultar,reloj=options.ahora||Date.now;
  async function consultarEmpresa(empresaId){
   const empresa=await db.query('SELECT codigo FROM distribucion.empresas WHERE id=$1 AND activo=true',[empresaId]);
-  if(!empresa.rowCount||!env.CUSAT_EMPRESA_CODIGO||String(empresa.rows[0].codigo).toLowerCase()!==env.CUSAT_EMPRESA_CODIGO.toLowerCase())throw fail('Esta empresa todavía no tiene conexión con Cusat.',409);
+  if(!empresa.rowCount||!require('../services/cusat-cuenta-grupo').codigos(env).includes(String(empresa.rows[0].codigo).toLowerCase()))throw fail('Esta empresa todavía no tiene conexión con Cusat.',409);
   if(!env.CUSAT_API_CODE||!env.CUSAT_PHONE)throw fail('Falta configurar la conexión privada de Cusat para esta empresa.',409);
-  const unidades=await db.query("SELECT id,interno,patente,tipo FROM distribucion.vehiculos WHERE empresa_id=$1 AND activo=true AND tipo IN('camion','tractor') ORDER BY interno,id",[empresaId]);
+  const unidades=await db.query("SELECT id,interno,patente,tipo FROM distribucion.vehiculos WHERE empresa_id=$1 AND activo=true AND tipo IN('camion','tractor','pickup') ORDER BY interno,id",[empresaId]);
   const patentes=[...new Set(unidades.rows.map(v=>patente(v.patente)).filter(p=>/^[A-Z0-9]{5,10}$/.test(p)))];if(patentes.length>500)throw fail('La flota supera las 500 unidades admitidas en esta consulta.',409);
   if(!patentes.length)return ({origen:'CUSAT',consultado_en:new Date(reloj()).toISOString(),unidades:unidades.rows.map(v=>presentar(v,null,reloj()))});
   const key=empresaId+':'+patentes.join(','),anterior=cache.get(key);let dato;

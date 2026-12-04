@@ -7,11 +7,11 @@ async function preparar(db){if(!preparados.has(db))preparados.set(db,db.query(`C
  PRIMARY KEY(empresa_id,vehiculo_id),FOREIGN KEY(empresa_id,vehiculo_id) REFERENCES distribucion.vehiculos(empresa_id,id))`).catch(e=>{preparados.delete(db);throw e;}));await preparados.get(db);}
 async function fuentes(db,empresaId,env=process.env){
  const r=await db.query(`SELECT v.id AS vehiculo_id,v.interno,v.patente,v.tipo,v.activo,
- coalesce(f.fuente,CASE WHEN lower(e.codigo)=lower($2) AND $3::boolean THEN 'CUSAT' ELSE 'CELULAR' END) AS fuente,
- coalesce(f.version,0) AS version,f.actualizado_en,(lower(e.codigo)=lower($2) AND $3::boolean) AS cusat_disponible
+ coalesce(f.fuente,CASE WHEN lower(e.codigo)=ANY($2::text[]) AND $3::boolean THEN 'CUSAT' ELSE 'CELULAR' END) AS fuente,
+ coalesce(f.version,0) AS version,f.actualizado_en,(lower(e.codigo)=ANY($2::text[]) AND $3::boolean) AS cusat_disponible
  FROM distribucion.vehiculos v JOIN distribucion.empresas e ON e.id=v.empresa_id
  LEFT JOIN distribucion.vehiculo_fuente_gps f ON f.empresa_id=v.empresa_id AND f.vehiculo_id=v.id
- WHERE v.empresa_id=$1 AND v.tipo IN('camion','tractor') ORDER BY v.interno,v.id`,[empresaId,env.CUSAT_EMPRESA_CODIGO||'',!!(env.CUSAT_API_CODE&&env.CUSAT_PHONE)]);return r.rows;
+ WHERE v.empresa_id=$1 AND v.tipo IN('camion','tractor','pickup') ORDER BY v.interno,v.id`,[empresaId,require('../services/cusat-cuenta-grupo').codigos(env),!!(env.CUSAT_API_CODE&&env.CUSAT_PHONE)]);return r.rows;
 }
 function permite(fuente,origen,fecha){return !!fuente&&fuente.fuente===origen&&(!fuente.actualizado_en||new Date(fecha)>=new Date(fuente.actualizado_en));}
 module.exports=function(db){const r=require('express').Router(),wrap=f=>(q,s,n)=>Promise.resolve().then(()=>f(q,s)).catch(n);
@@ -21,7 +21,7 @@ module.exports=function(db){const r=require('express').Router(),wrap=f=>(q,s,n)=
   if(!['ADMIN','SUPERVISOR','OPERADOR'].includes(q.actor.rol))throw fail('Solo oficina de Distribución puede elegir la fuente GPS.',403);
   if(!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(q.params.id)||!['CUSAT','CELULAR'].includes(q.body?.fuente)||!Number.isInteger(q.body.version)||q.body.version<0)throw fail('Seleccioná camión, fuente GPS y versión válida.');
   await preparar(db);const c=await db.connect();try{await c.query('BEGIN');
-   const v=await c.query("SELECT id FROM distribucion.vehiculos WHERE id=$1 AND empresa_id=$2 AND tipo IN('camion','tractor') FOR UPDATE",[q.params.id,q.actor.empresa_id]);if(!v.rowCount)throw fail('Camión no disponible en esta empresa.',404);
+   const v=await c.query("SELECT id FROM distribucion.vehiculos WHERE id=$1 AND empresa_id=$2 AND tipo IN('camion','tractor','pickup') FOR UPDATE",[q.params.id,q.actor.empresa_id]);if(!v.rowCount)throw fail('Camión no disponible en esta empresa.',404);
    const anterior=(await fuentes(c,q.actor.empresa_id)).find(x=>x.vehiculo_id===q.params.id);if(!anterior)throw fail('Camión no disponible.',404);if(anterior.version!==q.body.version)throw fail('Otro usuario cambió la fuente GPS. Volvé a consultar antes de guardar.',409);
    if(q.body.fuente==='CUSAT'&&!anterior.cusat_disponible)throw fail('Esta empresa no tiene conexión Cusat configurada.',409);
    if(anterior.version>0&&anterior.fuente===q.body.fuente){await c.query('COMMIT');return s.json(anterior);}

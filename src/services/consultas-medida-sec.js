@@ -20,7 +20,7 @@ function construir(b,contexto){b=validar(b);const d=catalogo[b.dataset],params=[
  if(d.sector==='DISTRIBUCION'){
 
   if(b.dataset==='gps'){
-   params.push(process.env.CUSAT_EMPRESA_CODIGO||'',!!(process.env.CUSAT_API_CODE&&process.env.CUSAT_PHONE));
+   params.push(require('./cusat-cuenta-grupo').codigos(process.env),!!(process.env.CUSAT_API_CODE&&process.env.CUSAT_PHONE));
    base=`SELECT v.interno::text,v.patente,asignacion.chofer,
     CASE f.fuente WHEN 'CUSAT' THEN 'Cusat' ELSE 'Teléfono' END AS fuente,
     CASE WHEN punto.fecha IS NULL THEN 'Sin reporte'
@@ -30,7 +30,7 @@ function construir(b,contexto){b=validar(b);const d=catalogo[b.dataset],params=[
     round((extract(epoch FROM(now()-punto.fecha))/60)::numeric,1) AS minutos
    FROM distribucion.vehiculos v JOIN distribucion.empresas e ON e.id=v.empresa_id AND lower(e.codigo)=lower($1) AND e.activo
    LEFT JOIN distribucion.vehiculo_fuente_gps configuracion ON configuracion.empresa_id=v.empresa_id AND configuracion.vehiculo_id=v.id
-   CROSS JOIN LATERAL(SELECT coalesce(configuracion.fuente,CASE WHEN lower(e.codigo)=lower($2) AND $3::boolean THEN 'CUSAT' ELSE 'CELULAR' END) AS fuente) f
+   CROSS JOIN LATERAL(SELECT coalesce(configuracion.fuente,CASE WHEN lower(e.codigo)=ANY($2::text[]) AND $3::boolean THEN 'CUSAT' ELSE 'CELULAR' END) AS fuente) f
    LEFT JOIN LATERAL(
     SELECT string_agg(DISTINCT trim(coalesce(u.nombre,'')||' '||coalesce(u.apellido,'')),', ') AS chofer
     FROM distribucion.repartos r JOIN distribucion.miembros u ON u.empresa_id=r.empresa_id AND u.id=r.conductor_id

@@ -26,7 +26,7 @@ module.exports=function(db,consultar,options={}){
  const c=await db.connect();try{
   await c.query('BEGIN');const lock=await c.query('SELECT pg_try_advisory_xact_lock(hashtext($1)) AS obtenido',['cusat-seguimiento:'+empresaId]);if(!lock.rows[0].obtenido){await c.query('ROLLBACK');return;}
   const datos=await consultar(empresaId),ahora=reloj();
-  await c.query("SELECT id FROM distribucion.vehiculos WHERE empresa_id=$1 AND tipo IN('camion','tractor') ORDER BY id FOR SHARE",[empresaId]);
+  await c.query("SELECT id FROM distribucion.vehiculos WHERE empresa_id=$1 AND tipo IN('camion','tractor','pickup') ORDER BY id FOR SHARE",[empresaId]);
   const fuentes=new Map((await fuentesGPS.fuentes(c,empresaId,env)).map(x=>[x.vehiculo_id,x]));
   const planes=await c.query(`SELECT DISTINCT r.id AS reparto_id,r.conductor_id,r.principal_id,p.codigo_cliente,c.latitud,c.longitud,c.radio_geocerca
    FROM distribucion.repartos r JOIN distribucion.pedidos p ON p.reparto_id=r.id AND p.empresa_id=r.empresa_id
@@ -49,7 +49,7 @@ module.exports=function(db,consultar,options={}){
   await c.query('COMMIT');
  }catch(e){await c.query('ROLLBACK');await db.query(`INSERT INTO distribucion.cusat_seguimiento_estado(empresa_id,ultima_consulta,error) VALUES($1,now(),$2) ON CONFLICT(empresa_id) DO UPDATE SET ultima_consulta=now(),error=excluded.error`,[empresaId,'No se pudo actualizar Cusat. Se conserva el último registro.']);throw e;}finally{c.release();}
  }
- async function ciclo(){if(ocupado||!env.CUSAT_EMPRESA_CODIGO||!env.CUSAT_API_CODE||!env.CUSAT_PHONE)return;ocupado=true;try{await preparar();const empresas=await db.query(`SELECT e.id FROM distribucion.empresas e WHERE e.activo=true AND lower(e.codigo)=lower($1) AND EXISTS(SELECT 1 FROM distribucion.vehiculos v WHERE v.empresa_id=e.id AND v.activo=true AND v.tipo IN('camion','tractor'))`,[env.CUSAT_EMPRESA_CODIGO]);for(const e of empresas.rows)await require('../services/sec-contexto-empresa').distribucion(db,e.id,()=>procesar(e.id));}catch{console.error('Seguimiento Cusat: no se pudo completar la actualización.');}finally{ocupado=false;}}
+ async function ciclo(){if(ocupado||!env.CUSAT_EMPRESA_CODIGO||!env.CUSAT_API_CODE||!env.CUSAT_PHONE)return;ocupado=true;try{await preparar();const empresas=await db.query(`SELECT e.id FROM distribucion.empresas e WHERE e.activo=true AND lower(e.codigo)=ANY($1::text[]) AND EXISTS(SELECT 1 FROM distribucion.vehiculos v WHERE v.empresa_id=e.id AND v.activo=true AND v.tipo IN('camion','tractor','pickup'))`,[require('../services/cusat-cuenta-grupo').codigos(env)]);for(const e of empresas.rows)await require('../services/sec-contexto-empresa').distribucion(db,e.id,()=>procesar(e.id));}catch{console.error('Seguimiento Cusat: no se pudo completar la actualización.');}finally{ocupado=false;}}
  if(options.iniciar!==false&&env.CUSAT_API_CODE&&env.CUSAT_PHONE&&env.CUSAT_EMPRESA_CODIGO){setTimeout(ciclo,3000).unref();setInterval(ciclo,60000).unref();}
  router.get('/seguimiento/cusat',async(q,s,n)=>{try{
   if(!['ADMIN','SUPERVISOR','OPERADOR'].includes(q.actor?.rol)||q.actor?.consulta_comercial)return s.status(403).json({error:'Acceso restringido a Distribución.'});
