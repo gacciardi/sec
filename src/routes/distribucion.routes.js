@@ -311,7 +311,7 @@ router.post('/asigno/importar',operacion,upload.single('archivo'),wrap(async(req
  res.json({fecha,aplicados,conservadas,pendientes:detalle.filter(x=>x.estado==='pendiente').length+(asignables.length-aplicados),detalle:detalle.map(({conductor_id,principal_id,reparto_id,...x})=>x)});
 }));
 
-router.get('/vehiculos',(req,res,next)=>['ADMIN','SUPERVISOR','OPERADOR','MECANICO'].includes(req.actor.rol)?next():next(error('Acceso restringido',403)),wrap(async(req,res)=>{await require('../services/safe-logistica').preparar(db);const r=await db.query('SELECT v.id,v.interno,v.patente,v.tipo,v.activo,f.capacidad_modo,f.capacidad_m3,f.metros_utiles,f.peso_max_kg,f.unidades_max,f.ancho_util_m,f.alto_util_m FROM distribucion.vehiculos v LEFT JOIN distribucion.vehiculo_fichas f ON f.empresa_id=v.empresa_id AND f.vehiculo_id=v.id WHERE v.empresa_id=$1 ORDER BY v.interno',[req.actor.empresa_id]);res.json(r.rows);}));
+router.get('/vehiculos',(req,res,next)=>['ADMIN','SUPERVISOR','OPERADOR','MECANICO'].includes(req.actor.rol)?next():next(error('Acceso restringido',403)),wrap(async(req,res)=>{await require('../services/safe-logistica').preparar(db);const r=await db.query('SELECT v.id,v.interno,v.patente,v.tipo,v.activo,f.capacidad_campos,f.capacidad_modo,f.capacidad_m3,f.metros_utiles,f.peso_max_kg,f.unidades_max,f.ancho_util_m,f.alto_util_m FROM distribucion.vehiculos v LEFT JOIN distribucion.vehiculo_fichas f ON f.empresa_id=v.empresa_id AND f.vehiculo_id=v.id WHERE v.empresa_id=$1 ORDER BY v.interno',[req.actor.empresa_id]);res.json(r.rows);}));
 
 router.post('/vehiculos/importar',(req,res,next)=>['ADMIN','SUPERVISOR','MECANICO'].includes(req.actor.rol)?next():next(error('Acceso restringido',403)),upload.single('archivo'),wrap(async(req,res)=>{if(!req.file)throw error('Seleccionar tabla');const rows=importador.vehiculos(req.file.buffer,req.actor.empresa_id);await transaction(async c=>{for(const v of rows)await c.query(`INSERT INTO distribucion.vehiculos(empresa_id,interno,patente,tipo) VALUES($1,$2,$3,$4) ON CONFLICT(empresa_id,interno) DO UPDATE SET patente=excluded.patente,tipo=excluded.tipo`,[req.actor.empresa_id,v.interno,v.patente,v.tipo]);await audit(c,req.actor,'IMPORTACION_VEHICULOS',{cantidad:rows.length});});res.json({importados:rows.length});}));
 
@@ -393,3 +393,4 @@ router.use((e,req,res,next)=>{console.error('Distribución:',e.code||e.message);
 module.exports=router;
 
 module.exports._test={hash,clave,verifica,credenciales};
+

@@ -1,6 +1,6 @@
 'use strict';
 const SQL=`
-ALTER TABLE distribucion.vehiculo_fichas ADD COLUMN IF NOT EXISTS capacidad_modo text NOT NULL DEFAULT '',ADD COLUMN IF NOT EXISTS capacidad_m3 numeric,ADD COLUMN IF NOT EXISTS metros_utiles numeric,ADD COLUMN IF NOT EXISTS peso_max_kg numeric,ADD COLUMN IF NOT EXISTS unidades_max integer,ADD COLUMN IF NOT EXISTS ancho_util_m numeric,ADD COLUMN IF NOT EXISTS alto_util_m numeric;
+ALTER TABLE distribucion.vehiculo_fichas ADD COLUMN IF NOT EXISTS capacidad_modo text NOT NULL DEFAULT '',ADD COLUMN IF NOT EXISTS capacidad_m3 numeric,ADD COLUMN IF NOT EXISTS metros_utiles numeric,ADD COLUMN IF NOT EXISTS peso_max_kg numeric,ADD COLUMN IF NOT EXISTS unidades_max integer,ADD COLUMN IF NOT EXISTS ancho_util_m numeric,ADD COLUMN IF NOT EXISTS alto_util_m numeric,ADD COLUMN IF NOT EXISTS capacidad_campos jsonb NOT NULL DEFAULT '{}'::jsonb;
 ALTER TABLE safe_logistica.unidades ADD COLUMN IF NOT EXISTS peso_kg numeric,ADD COLUMN IF NOT EXISTS largo_m numeric,ADD COLUMN IF NOT EXISTS ancho_m numeric,ADD COLUMN IF NOT EXISTS alto_m numeric;
 ALTER TABLE safe_logistica.ordenes ADD COLUMN IF NOT EXISTS destino_latitud double precision,ADD COLUMN IF NOT EXISTS destino_longitud double precision;
 ALTER TABLE safe_logistica.viajes ADD COLUMN IF NOT EXISTS ruta_json jsonb;
@@ -27,3 +27,4 @@ async function procesar(db,env=process.env,fetcher=fetch){
 }
 const activos=new WeakSet();function arrancar(db,S){if(activos.has(db))return;activos.add(db);let ocupado=false;const run=async()=>{if(ocupado)return;ocupado=true;try{await S.preparar(db);await procesar(db);}catch{console.error('[safe-avisos] No se pudo procesar la cola de avisos');}finally{ocupado=false;}};setTimeout(run,15000).unref();setInterval(run,60000).unref();}
 module.exports={SQL,registrar,disponibilidad,procesar,arrancar};
+
