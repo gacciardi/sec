@@ -1,7 +1,7 @@
 'use strict';
-const crypto=require('node:crypto'),S=require('../services/safe-logistica'),PLAN=require('./safe-planificacion'),AVISOS=require('../services/safe-avisos');
+const crypto=require('node:crypto'),S=require('../services/safe-logistica'),PLAN=require('./safe-planificacion'),AVISOS=require('../services/safe-avisos'),NUMERO=require('../services/safe-numero-viaje');
 module.exports=function(db,actor,options={}){
- const cusat=require('./distribucion-flota')._cusat(db),r=require('express').Router(),wrap=f=>(q,s,n)=>Promise.resolve().then(()=>f(q,s)).catch(e=>n(e.code==='23505'?S.fail('Ya existe ese código, número o una asignación activa. Actualizá antes de continuar.',409):e)),limites=new Map();
+ const cusat=require('./distribucion-flota')._cusat(db),r=require('express').Router(),wrap=f=>(q,s,n)=>Promise.resolve().then(()=>f(q,s)).catch(e=>n(e.code==='23505'?NUMERO.duplicado(e):e)),limites=new Map();
  function limite(q,s,n){const k=q.ip||'local',ahora=Date.now();for(const [key,v]of limites)if(v.hasta<ahora)limites.delete(key);const v=limites.get(k)||{n:0,hasta:ahora+60000};if(limites.size>10000&&!limites.has(k))return n(S.fail('Reintentá más tarde',429));limites.set(k,v);if(++v.n>15)return n(S.fail('Esperá un minuto antes de volver a intentar',429));n();}
  const bearer=q=>String(q.get('Authorization')||'').replace(/^Bearer /,'');
  // El portal usa sesiones propias de solo lectura; nunca acepta tokens de personal SEC.
@@ -131,6 +131,7 @@ module.exports=function(db,actor,options={}){
  r.use('/safe',(e,q,s,n)=>s.status(e.status||500).json({error:e.status?e.message:'No se pudo completar la operación logística. Volvé a intentar.'}));
  return r;
 };
+
 
 
 
