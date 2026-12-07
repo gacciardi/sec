@@ -18,7 +18,7 @@ const passFile=p.join(priv,'signing-password.txt'),key=p.join(priv,'safe-conduct
 if(!fs.existsSync(passFile))fs.writeFileSync(passFile,crypto.randomBytes(32).toString('hex'),{flag:'wx'});
 const env={...process.env,SAFE_STORE_PASS:fs.readFileSync(passFile,'utf8').trim()};
 if(!fs.existsSync(key))run(p.join(java,'bin','keytool.exe'),['-genkeypair','-keystore',key,'-alias','safe-conductor','-keyalg','RSA','-keysize','3072','-validity','10000','-storepass:env','SAFE_STORE_PASS','-keypass:env','SAFE_STORE_PASS','-dname','CN=Safe Conductor, O=Safe Logistic, C=AR'],{env});
-const output=p.resolve(base,'../../outputs/Safe-Conductor-1.1.0.apk');fs.mkdirSync(p.dirname(output),{recursive:true});
+const output=p.resolve(base,'../../outputs/Safe-Conductor-1.1.1.apk');fs.mkdirSync(p.dirname(output),{recursive:true});
 run(p.join(java,'bin','java.exe'),['-jar',p.join(bin,'lib','apksigner.jar'),'sign','--ks',key,'--ks-key-alias','safe-conductor','--ks-pass','env:SAFE_STORE_PASS','--key-pass','env:SAFE_STORE_PASS','--out',output,p.join(build,'aligned.apk')],{env});
 console.log(run(p.join(java,'bin','java.exe'),['-jar',p.join(bin,'lib','apksigner.jar'),'verify','--verbose','--print-certs',output]));
 console.log(JSON.stringify({apk:output,bytes:fs.statSync(output).size,sha256:crypto.createHash('sha256').update(fs.readFileSync(output)).digest('hex')}));

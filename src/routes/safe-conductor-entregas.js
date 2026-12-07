@@ -3,6 +3,10 @@
 module.exports=function registrar(r,db,S,wrap,options={}){
  const P=require('../services/safe-planificacion');
  const calculos=new Map();
+ r.get('/safe/conductor/mapa-configuracion',wrap(async(q,s)=>{
+  // Only the browser-restricted public key; never a Routes or server-side key.
+  s.json({api_key:process.env.GOOGLE_MAPS_BROWSER_API_KEY||null});
+ }));
  async function propio(c,a,id,bloquear=false){
   const x=await c.query(`SELECT v.* FROM safe_logistica.viajes v WHERE v.empresa_id=$1 AND v.conductor_id=$2 AND v.id=$3 ${bloquear?'FOR UPDATE':''}`,[a.id,a.actor.id,S.id(id)]);
   if(!x.rowCount)throw S.fail('Viaje no disponible para este conductor',404);
