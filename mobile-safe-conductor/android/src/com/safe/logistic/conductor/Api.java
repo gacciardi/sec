@@ -4,7 +4,7 @@ import java.io.*;
 import java.nio.charset.StandardCharsets;
 import org.json.*;
 final class Api {
- static final String BASE="https://sec-backend-gg4j.onrender.com";
+ static final String BASE="https://sec-backend-gg4j.onrender.com/distribucion";
  static final class Failure extends Exception {final int status;Failure(int s,String m){super(m);status=s;}}
  static Object call(String method,String path,String token,JSONObject body) throws Exception {
   HttpURLConnection c=(HttpURLConnection)new URL(BASE+path).openConnection();
