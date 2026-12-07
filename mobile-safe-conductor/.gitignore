@@ -1,0 +1,4 @@
+private/
+android/build/
+*.apk
+*.idsig
