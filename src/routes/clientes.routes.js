@@ -108,57 +108,8 @@ router.get("/", async (req, res) => {
     ===============================
     */
 
-    if (buscar) {
-      params.push(
-        `%${buscar.toLowerCase()}%`
-      );
-
-      const posicion =
-        params.length;
-
-      where += `
-        AND (
-          LOWER(
-            COALESCE(c.nombre, '')
-          ) LIKE $${posicion}
-
-          OR LOWER(
-            COALESCE(
-              c.codigo_cliente,
-              ''
-            )
-          ) LIKE $${posicion}
-
-          OR LOWER(
-            COALESCE(c.direccion, '')
-          ) LIKE $${posicion}
-
-          OR LOWER(
-            COALESCE(c.localidad, '')
-          ) LIKE $${posicion}
-
-          OR LOWER(
-            COALESCE(r.nombre, '')
-          ) LIKE $${posicion}
-
-          OR LOWER(
-            COALESCE(
-              ur.nombre || ' ' ||
-              ur.apellido,
-              ''
-            )
-          ) LIKE $${posicion}
-
-          OR LOWER(
-            COALESCE(
-              uc.nombre || ' ' ||
-              uc.apellido,
-              ''
-            )
-          ) LIKE $${posicion}
-        )
-      `;
-    }
+    const busquedaClientes = require('../services/clientes-busqueda').condiciones(req.query, params);
+    where += busquedaClientes.where;
 
     /*
     ===============================
@@ -569,8 +520,9 @@ router.get("/", async (req, res) => {
         ${where}
 
         ORDER BY
-          c.nombre ASC,
-          c.codigo_cliente ASC
+          ${busquedaClientes.orden}c.nombre ASC,
+          c.codigo_cliente ASC,
+          c.id ASC
 
         LIMIT $${posicionLimit}
         OFFSET $${posicionOffset}
@@ -595,9 +547,9 @@ router.get("/", async (req, res) => {
       error
     );
 
-    res.status(500).json({
+    res.status(error.status === 400 ? 400 : 500).json({
       error:
-        "Error al obtener clientes",
+        error.status === 400 ? error.message : "Error al obtener clientes",
 
       detalle:
         error.message
