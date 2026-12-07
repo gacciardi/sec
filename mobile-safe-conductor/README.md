@@ -1,4 +1,4 @@
-# Safe · Conductor 1.0.1
+# Safe · Conductor 1.1.0
 
 Aplicación Android independiente (`com.safe.logistic.conductor`), Android 8 o posterior.
 
@@ -27,3 +27,13 @@ Pruebas del servidor: `node --test test/safe-conductor-entregas.test.cjs`. Inclu
 ## Alcance de esta versión
 
 Consultar viajes y entregas requiere conexión; no incorpora captura de firma/foto ni confirmación de entregas sin conexión. Los avisos de WhatsApp de Safe siguen pendientes del número propio y la configuración de Meta. Verificada compilación, firma e integridad del APK; instalación, permisos y seguimiento sostenido deben probarse en un dispositivo Android real.
+
+## Mapa y ruteo 1.1.0
+
+Lista compacta de concesionarias y detalle de cada entrega. Google Maps JavaScript interactivo dentro de la APK: marcadores numerados, entregadas en verde, camión con GPS reciente, recorrido y capa de tránsito. Usa la configuración de navegador existente en SEC, sin empaquetar claves reales.
+
+El botón Rutear automáticamente calcula con Google Routes, TRAFFIC_AWARE, solo las entregas pendientes del viaje propio. Mientras el mapa está visible, actualiza tránsito y GPS cada 300000 ms y recalcula el recorrido si se activó el ruteo automático. Al salir del mapa o pasar la aplicación a segundo plano se suspenden estas consultas; al volver actualiza si venció el intervalo. Se conserva el zoom y la posición de la vista al refrescar. No altera asignaciones, salida, stock ni la ruta aprobada por la oficina.
+
+Si no hay GPS reciente, el servidor informa que utiliza el origen planificado; si tampoco existe, solicita completar el origen o esperar GPS. Destinos sin coordenadas se identifican, sin inventar puntos. Límite de 24 entregas por cálculo, protección de solicitudes simultáneas y validación de cambios mientras responde Google.
+
+Pruebas adicionales: node --test mobile-safe-conductor/test/mapa.test.cjs test/safe-conductor-ruteo.test.cjs.
