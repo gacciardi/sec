@@ -1,4 +1,4 @@
-# Safe · Conductor 1.0.0
+# Safe · Conductor 1.0.1
 
 Aplicación Android independiente (`com.safe.logistic.conductor`), Android 8 o posterior.
 
