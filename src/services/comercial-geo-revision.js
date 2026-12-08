@@ -1,0 +1,44 @@
+'use strict';
+const base=require('./comercial-clientes-control');
+const normal=v=>base.normal(v).replace(/[^A-Z0-9 ]/g,'').replace(/\s+/g,' ').trim();
+const uuid=v=>/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(String(v||''));
+function distancia(a,b,c,d){
+ if(!base.valida(a,b)||!base.valida(c,d))return null;
+ const r=x=>Number(x)*Math.PI/180,p=r(c-a),q=r(d-b);
+ const h=Math.sin(p/2)**2+Math.cos(r(a))*Math.cos(r(c))*Math.sin(q/2)**2;
+ return Math.round(6371000*2*Math.asin(Math.sqrt(Math.min(1,h))));
+}
+function proteccion(f){
+ if(f.encontrado)return 'Cliente encontrado en verde: conserva su ubicación.';
+ if(Number(f.historial)>0||f.localizador)return 'Ubicación con historial de SEC o APK: protegida.';
+ if(!f.original_comprobable)return 'Origen de las coordenadas sin verificar: solo diagnóstico.';
+ return '';
+}
+function resolver(datos,f){
+ const motivo=proteccion(f),r=base.elegirResultado(datos,f);
+ if(r.estado!=='LOCALIZADO')return {estado:motivo?'PROTEGIDO':'REVISAR',detalle:[motivo,r.detalle].filter(Boolean).join(' ')};
+ const resultado=datos.results[0],componentes=resultado.address_components||[];
+ const numero=componentes.find(x=>x.types?.includes('street_number'))?.long_name;
+ const calle=componentes.find(x=>x.types?.includes('route'))?.long_name;
+ const altura=String(f.direccion||'').match(/\b\d+[a-zA-Z]?\b/g)||[];
+ const entrada=normal(base.direccionBusqueda(f.direccion)).replace(/\b\d+[A-Z]?\b/g,'').trim();
+ const salida=normal(base.direccionBusqueda(calle));
+ const exacta=altura.length===1&&normal(altura[0])===normal(numero)&&entrada===salida;
+ const metros=distancia(f.latitud,f.longitud,r.latitud,r.longitud);
+ const propuesta={latitud:r.latitud,longitud:r.longitud,direccion:resultado.formatted_address,precision:resultado.geometry.location_type,distancia_m:metros};
+ if(motivo)return {estado:'PROTEGIDO',detalle:motivo,propuesta};
+ if(metros!==null&&metros<=15)return {estado:'COINCIDE',detalle:'La dirección coincide con el punto actual (hasta 15 m).',propuesta};
+ if(!exacta||resultado.geometry.location_type!=='ROOFTOP')return {estado:'REVISAR',detalle:'Altura, calle o precisión insuficientes para el reemplazo automático.',propuesta};
+ if(metros===null)return {estado:'REVISAR',detalle:'Ubicación actual inválida; revisar desde Clientes sin Coordenadas.',propuesta};
+ if(metros>5000)return {estado:'REVISAR',detalle:'Desplazamiento mayor a 5 km: requiere revisión del domicilio.',propuesta};
+ return {estado:'APTO',detalle:'Coincidencia exacta de calle, altura y localidad. Lista para aprobar en lote.',propuesta};
+}
+function mismaFicha(a,b){return ['direccion','localidad','latitud','longitud','radio_geocerca'].every(k=>String(a[k]??'')===String(b[k]??''))&&String(a.updated_at)===String(b.updated_at);}
+// Todas las protecciones se vuelven a consultar bajo bloqueo antes de escribir.
+const fichaSQL=`SELECT c.id,c.codigo_cliente,c.nombre,c.direccion,c.localidad,c.latitud,c.longitud,c.radio_geocerca,c.ruta_id,c.updated_at::text,
+ (c.updated_at IS NOT DISTINCT FROM c.created_at) AS original_comprobable,
+ (SELECT count(*)::int FROM public.clientes_coordenadas_historial h WHERE h.cliente_id=c.id AND h.sec_empresa_id=c.sec_empresa_id) AS historial,
+ EXISTS(SELECT 1 FROM public.localizaciones_clientes l WHERE l.cliente_id=c.id AND l.sec_empresa_id=c.sec_empresa_id) AS localizador,
+ EXISTS(SELECT 1 FROM public.visitas v WHERE v.cliente_id=c.id AND v.sec_empresa_id=c.sec_empresa_id) AS encontrado
+ FROM public.clientes c WHERE c.id=$1 AND c.sec_empresa_id=$2 AND c.activo AND c.deleted_at IS NULL`;
+module.exports={uuid,distancia,proteccion,resolver,mismaFicha,fichaSQL};

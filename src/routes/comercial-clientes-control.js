@@ -91,5 +91,6 @@ module.exports=function(db,actor,options={}){
  }finally{if(locked)try{await c.query('SELECT pg_advisory_unlock(73159422)');}catch{}if(c&&job)try{await c.query("SELECT set_config('sec.empresa_id','',false)");}catch{}c?.release();busy=false;}
  }
  if(!options.sinWorker){const timer=setInterval(tick,1500);timer.unref();}
+ r.use('/comercial/clientes-control',require('./comercial-geo-revision')(db,contexto,options));
  r.tick=tick;r.contexto=contexto;return r;
 };
