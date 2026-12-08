@@ -26,7 +26,7 @@ async function aplicar(db,actor,proceso,cliente,proveedor){
  const ficha=(await c.query("SELECT c.id,c.latitud,c.longitud,c.direccion,c.localidad FROM public.clientes c WHERE c.id=$3 AND c.deleted_at IS NULL AND c.activo AND "+control.alcanceSQL+" FOR UPDATE OF c",[actor.codigo,actor.empresa_publica_id,cliente])).rows[0];
  if(!ficha)throw fail('Cliente no disponible en esta empresa.',404);
  if(control.valida(ficha.latitud,ficha.longitud))throw fail('El cliente ya tiene coordenadas. Revisalas desde Clientes para conservar ese cambio.',409);
- if(ficha.direccion!==actual.direccion||ficha.localidad!==actual.localidad)throw fail('La dirección del cliente cambió. Volvé a buscar antes de utilizar la sugerencia.',409);
+ if(ficha.direccion!==actual.direccion||!require('./comercial-geo-revision').mismaLocalidad(ficha.localidad,actual.localidad))throw fail('La dirección del cliente cambió. Volvé a buscar antes de utilizar la sugerencia.',409);
  await c.query("UPDATE public.clientes SET latitud=$2,longitud=$3,updated_at=now() WHERE id=$1",[cliente,sugerencia.latitud,sugerencia.longitud]);
  await c.query("INSERT INTO public.clientes_coordenadas_historial(cliente_id,latitud_anterior,longitud_anterior,latitud_nueva,longitud_nueva,origen,vendedor_id,created_at) VALUES($1,$2,$3,$4,$5,'SUGERENCIA_MANUAL',$6,now())",[cliente,ficha.latitud,ficha.longitud,sugerencia.latitud,sugerencia.longitud,actor.usuario_id]);
  const detalle=(sugerencia.aproximada?'Ubicación aproximada elegida manualmente. ':'Ubicación sugerida elegida manualmente. ')+sugerencia.direccion+'. Podés ajustarla desde Ubicar en Clientes.';

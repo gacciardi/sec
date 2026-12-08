@@ -68,7 +68,7 @@ module.exports=function(db,actor,options={}){
  let out;
  const actual=(await c.query("SELECT c.id,c.direccion,c.localidad,c.latitud,c.longitud FROM public.clientes c WHERE c.id=$3 AND c.deleted_at IS NULL AND c.activo AND "+scope,[job.empresa_codigo,job.empresa_id,item.cliente_id])).rows[0];
  if(!actual||control.valida(actual.latitud,actual.longitud))out={estado:'OMITIDO',detalle:'El cliente ya tiene coordenadas, está inactivo o cambió de empresa.'};
- else if(actual.direccion!==item.direccion||actual.localidad!==item.localidad)out={estado:'REVISAR',detalle:'La dirección cambió desde el inicio. Volvé a iniciar una búsqueda al finalizar.'};
+ else if(actual.direccion!==item.direccion||!require('../services/comercial-geo-revision').mismaLocalidad(actual.localidad,item.localidad))out={estado:'REVISAR',detalle:'La dirección cambió desde el inicio. Volvé a iniciar una búsqueda al finalizar.'};
  else if(!item.direccion?.trim()||!item.localidad?.trim())out={estado:'REVISAR',detalle:'Falta dirección o localidad en el maestro.'};
  else{
  if(!key())throw fail('Falta habilitar Google Geocoding API en SEC.',503);
@@ -80,7 +80,7 @@ module.exports=function(db,actor,options={}){
  await c.query('BEGIN');
  // No reemplaza coordenadas cargadas por otra PC mientras se consultaba Google.
  if(out.estado==='LOCALIZADO'){
- const cambio=await c.query("UPDATE public.clientes c SET latitud=$4,longitud=$5,updated_at=now() WHERE c.id=$3 AND c.deleted_at IS NULL AND c.activo AND "+scope+" AND NOT "+control.coordenadasSQL+" AND c.direccion IS NOT DISTINCT FROM $6 AND c.localidad IS NOT DISTINCT FROM $7 RETURNING c.id",[job.empresa_codigo,job.empresa_id,item.cliente_id,out.latitud,out.longitud,item.direccion,item.localidad]);
+ const cambio=await c.query("UPDATE public.clientes c SET latitud=$4,longitud=$5,updated_at=now() WHERE c.id=$3 AND c.deleted_at IS NULL AND c.activo AND "+scope+" AND NOT "+control.coordenadasSQL+" AND c.direccion IS NOT DISTINCT FROM $6 AND regexp_replace(translate(upper(c.localidad),'ÁÉÍÓÚÜÑ','AEIOUUN'),'[^A-Z0-9]','','g')=regexp_replace(translate(upper($7),'ÁÉÍÓÚÜÑ','AEIOUUN'),'[^A-Z0-9]','','g') RETURNING c.id",[job.empresa_codigo,job.empresa_id,item.cliente_id,out.latitud,out.longitud,item.direccion,actual.localidad]);
  if(cambio.rowCount)await c.query("INSERT INTO public.clientes_coordenadas_historial(cliente_id,latitud_anterior,longitud_anterior,latitud_nueva,longitud_nueva,origen,vendedor_id,created_at) VALUES($1,$2,$3,$4,$5,'GEOCODIFICACION',NULL,now())",[item.cliente_id,actual.latitud,actual.longitud,out.latitud,out.longitud]);
  else out={estado:'OMITIDO',detalle:'La ficha o sus coordenadas cambiaron durante la búsqueda.'};
  }

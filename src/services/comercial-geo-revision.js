@@ -33,7 +33,8 @@ function resolver(datos,f){
  if(metros>5000)return {estado:'REVISAR',detalle:'Desplazamiento mayor a 5 km: requiere revisión del domicilio.',propuesta};
  return {estado:'APTO',detalle:'Coincidencia exacta de calle, altura y localidad. Lista para aprobar en lote.',propuesta};
 }
-function mismaFicha(a,b){return ['direccion','localidad','latitud','longitud','radio_geocerca'].every(k=>String(a[k]??'')===String(b[k]??''))&&String(a.updated_at)===String(b.updated_at);}
+const mismaLocalidad=(a,b)=>base.normal(base.localidadBusqueda(a))===base.normal(base.localidadBusqueda(b));
+function mismaFicha(a,b){return mismaLocalidad(a.localidad,b.localidad)&&['direccion','latitud','longitud','radio_geocerca'].every(k=>String(a[k]??'')===String(b[k]??''))&&String(a.updated_at)===String(b.updated_at);}
 function candidatoRevisado(f,p){
  // Se usa únicamente sobre propuestas guardadas por el servidor después de
  // validar país/localidad/altura y ausencia de partial_match en Google.
@@ -54,4 +55,4 @@ const fichaSQL=`SELECT c.id,c.codigo_cliente,c.nombre,c.direccion,c.localidad,c.
  EXISTS(SELECT 1 FROM public.localizaciones_clientes l WHERE l.cliente_id=c.id AND l.sec_empresa_id=c.sec_empresa_id) AS localizador,
  EXISTS(SELECT 1 FROM public.visitas v WHERE v.cliente_id=c.id AND v.sec_empresa_id=c.sec_empresa_id) AS encontrado
  FROM public.clientes c WHERE c.id=$1 AND c.sec_empresa_id=$2 AND c.activo AND c.deleted_at IS NULL`;
-module.exports={uuid,distancia,proteccion,resolver,mismaFicha,candidatoRevisado,fichaSQL};
+module.exports={uuid,distancia,proteccion,resolver,mismaFicha,mismaLocalidad,candidatoRevisado,fichaSQL};
