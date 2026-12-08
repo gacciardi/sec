@@ -16,10 +16,11 @@ module.exports=function(db,contexto,options={}){
  if(!j)return {proceso:null,filas:[],total:0,resumen:{}};
  const resumen=Object.fromEntries((await db.query('SELECT estado,count(*)::int AS n FROM public.comercial_geo_revision_items WHERE proceso_id=$1 GROUP BY estado',[j.id])).rows.map(x=>[x.estado,x.n]));
  const filtro=String(q.resultado||'').slice(0,30),buscar=String(q.buscar||'').slice(0,100),offset=Math.max(0,Math.min(100000,parseInt(q.offset)||0)),limite=q.exportar==='1'?10000:100;
- const where="proceso_id=$1 AND ($2='' OR estado=$2) AND ($3='' OR strpos(lower(concat_ws(' ',ficha->>'codigo_cliente',ficha->>'nombre',ficha->>'direccion',ficha->>'localidad',detalle)),lower($3))>0)";
+ const where="proceso_id=$1 AND ($2='' OR estado=$2 OR ($2='DIFERENCIA' AND (propuesta->>'distancia_m')::numeric>100)) AND ($3='' OR strpos(lower(concat_ws(' ',ficha->>'codigo_cliente',ficha->>'nombre',ficha->>'direccion',ficha->>'localidad',detalle)),lower($3))>0)";
  const p=[j.id,filtro,buscar];const total=(await db.query('SELECT count(*)::int AS n FROM public.comercial_geo_revision_items WHERE '+where,p)).rows[0].n;
  const filas=(await db.query('SELECT cliente_id,ficha,propuesta,estado,detalle FROM public.comercial_geo_revision_items WHERE '+where+" ORDER BY ficha->>'codigo_cliente',cliente_id LIMIT $4 OFFSET $5",[...p,limite,offset])).rows;
- return {proceso:j,resumen,total,offset,filas};
+ const protecciones=(await db.query(`SELECT count(*)::int AS total,count(*) FILTER(WHERE ficha->>'encontrado'='true')::int AS encontrados,count(*) FILTER(WHERE coalesce((ficha->>'encontrado')::boolean,false)=false AND ((ficha->>'historial')::int>0 OR ficha->>'localizador'='true'))::int AS corregidos,count(*) FILTER(WHERE (propuesta->>'distancia_m')::numeric>100)::int AS diferencias FROM public.comercial_geo_revision_items WHERE proceso_id=$1`,[j.id])).rows[0];
+ return {proceso:j,resumen,protecciones,total,offset,filas};
  }
  r.get('/revision/rutas',wrap(async(q,s)=>{const a=await actor(q);await preparar(db);const rutas=(await db.query("SELECT r.id,r.nombre FROM public.rutas r WHERE r.sec_empresa_id=$1 AND r.activo AND r.tipo_atencion='PRESENCIAL' ORDER BY r.nombre",[a.empresa_publica_id])).rows;s.set('Cache-Control','no-store').json({rutas});}));
  r.get('/revision',wrap(async(q,s)=>{const a=await actor(q);await preparar(db);s.set('Cache-Control','no-store').json(await estado(a,null,q.query));}));
