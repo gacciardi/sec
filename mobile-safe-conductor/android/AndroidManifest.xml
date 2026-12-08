@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.safe.logistic.conductor" android:versionCode="4" android:versionName="1.1.1">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.safe.logistic.conductor" android:versionCode="5" android:versionName="1.2.0">
  <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36"/>
  <uses-permission android:name="android.permission.INTERNET"/>
  <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
@@ -6,9 +6,13 @@
  <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
  <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>
+ <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
+ <queries><intent><action android:name="android.intent.action.TTS_SERVICE"/></intent></queries>
  <uses-feature android:name="android.hardware.location" android:required="false"/>
  <application android:label="Safe · Conductor" android:icon="@drawable/icon" android:theme="@style/AppTheme" android:allowBackup="false" android:usesCleartextTraffic="false" android:supportsRtl="true">
   <activity android:name=".MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>
   <service android:name=".GpsService" android:exported="false" android:foregroundServiceType="location"/>
+  <service android:name=".HeightService" android:exported="false" android:foregroundServiceType="location"/>
  </application>
 </manifest>
+
