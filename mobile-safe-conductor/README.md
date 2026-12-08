@@ -37,3 +37,13 @@ El botón Rutear automáticamente calcula con Google Routes, TRAFFIC_AWARE, solo
 Si no hay GPS reciente, el servidor informa que utiliza el origen planificado; si tampoco existe, solicita completar el origen o esperar GPS. Destinos sin coordenadas se identifican, sin inventar puntos. Límite de 24 entregas por cálculo, protección de solicitudes simultáneas y validación de cambios mientras responde Google.
 
 Pruebas adicionales: node --test mobile-safe-conductor/test/mapa.test.cjs test/safe-conductor-ruteo.test.cjs.
+
+## Avisos de altura (1.2.0, piloto)
+
+En un viaje en curso y con trazado disponible, el conductor activa los avisos desde Mapa antes de salir. Se necesita ubicación precisa y permiso de notificaciones. Para cubrir la pantalla sobre Google Maps, conceder también «Permitir aviso sobre Maps»; si no se concede, queda la notificación y, si está configurada, la voz. La capa aparece durante 6,5 segundos, no toma el foco ni exige tocarla. Verificar sonido, permisos y comportamiento con el teléfono real antes de despachar. No se fuerza la pantalla de bloqueo ni se simula una llamada o alarma.
+
+El servicio es independiente del GPS de despacho; en viajes Cusat no transmite ubicaciones del celular. Usa la posición local y el sentido de marcha para comparar con la polilínea de Safe. No puede seguir un recálculo privado del navegador externo: si se pierde el recorrido, lo indica y no emite por mera proximidad. Los registros dentro de 250 m se agrupan y se avisan una sola vez al aproximarse a 5 km de recorrido. Si se entra en la zona estando más cerca, el aviso usa la distancia disponible. La menor altura del tramo es una referencia, no una altura validada. El catálogo de OpenStreetMap vía ilovay se comparte con escritorio y puede cargarse de una copia local de hasta 30 días. Ningún aviso ni su ausencia habilita el paso.
+
+Se envía a Logística el aviso con viaje, hora, distancia y altura informada, no la posición del celular. Para avisar a la oficina se necesita conexión; un aviso sin enviar vence a los dos minutos. La web muestra los avisos en Operación logística y Posición de camiones con la sesión abierta; las notificaciones del sistema para una pestaña minimizada requieren permiso y que el navegador siga abierto. El aviso no reemplaza la comunicación, la señalización ni la validación previa al despacho.
+
+Prueba local del cálculo: compilar HeightRoute.java y test/HeightRouteTest.java con un JDK y ejecutar com.safe.logistic.conductor.HeightRouteTest. Usar el mismo certificado privado de la instalación anterior para distribuir la actualización. No sustituirlo por un certificado nuevo ni desinstalar la versión instalada para forzarla.
