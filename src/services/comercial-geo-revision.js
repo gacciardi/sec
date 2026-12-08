@@ -34,6 +34,19 @@ function resolver(datos,f){
  return {estado:'APTO',detalle:'Coincidencia exacta de calle, altura y localidad. Lista para aprobar en lote.',propuesta};
 }
 function mismaFicha(a,b){return ['direccion','localidad','latitud','longitud','radio_geocerca'].every(k=>String(a[k]??'')===String(b[k]??''))&&String(a.updated_at)===String(b.updated_at);}
+function candidatoRevisado(f,p){
+ // Se usa únicamente sobre propuestas guardadas por el servidor después de
+ // validar país/localidad/altura y ausencia de partial_match en Google.
+ if(f.encontrado||Number(f.historial)>0||f.localizador)return {estado:'PROTEGIDO',detalle:proteccion(f)};
+ if(!p||!base.valida(p.latitud,p.longitud))return {estado:'REVISAR',detalle:'No hay una propuesta precisa disponible.'};
+ const metros=distancia(f.latitud,f.longitud,p.latitud,p.longitud);
+ if(metros===null)return {estado:'REVISAR',detalle:'La ubicación actual no es válida.'};
+ if(metros<=15)return {estado:'COINCIDE',detalle:'El punto actual coincide hasta 15 m; se conserva.'};
+ const entrada=normal(base.direccionBusqueda(f.direccion));
+ const salida=normal(base.direccionBusqueda(String(p.direccion||'').split(',')[0]));
+ if(p.precision!=='ROOFTOP'||entrada!==salida||!/,\s*Argentina\s*$/i.test(p.direccion||'')||metros>5000)return {estado:'REVISAR',detalle:'La calle, altura o precisión requieren revisión individual.'};
+ return {estado:'CANDIDATO',detalle:'Propuesta exacta para revisión especial. No hay historial que compruebe el origen del punto actual.'};
+}
 // Todas las protecciones se vuelven a consultar bajo bloqueo antes de escribir.
 const fichaSQL=`SELECT c.id,c.codigo_cliente,c.nombre,c.direccion,c.localidad,c.latitud,c.longitud,c.radio_geocerca,c.ruta_id,c.updated_at::text,
  (c.updated_at IS NOT DISTINCT FROM c.created_at) AS original_comprobable,
@@ -41,4 +54,4 @@ const fichaSQL=`SELECT c.id,c.codigo_cliente,c.nombre,c.direccion,c.localidad,c.
  EXISTS(SELECT 1 FROM public.localizaciones_clientes l WHERE l.cliente_id=c.id AND l.sec_empresa_id=c.sec_empresa_id) AS localizador,
  EXISTS(SELECT 1 FROM public.visitas v WHERE v.cliente_id=c.id AND v.sec_empresa_id=c.sec_empresa_id) AS encontrado
  FROM public.clientes c WHERE c.id=$1 AND c.sec_empresa_id=$2 AND c.activo AND c.deleted_at IS NULL`;
-module.exports={uuid,distancia,proteccion,resolver,mismaFicha,fichaSQL};
+module.exports={uuid,distancia,proteccion,resolver,mismaFicha,candidatoRevisado,fichaSQL};

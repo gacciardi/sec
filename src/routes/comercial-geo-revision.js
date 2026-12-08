@@ -16,10 +16,10 @@ module.exports=function(db,contexto,options={}){
  if(!j)return {proceso:null,filas:[],total:0,resumen:{}};
  const resumen=Object.fromEntries((await db.query('SELECT estado,count(*)::int AS n FROM public.comercial_geo_revision_items WHERE proceso_id=$1 GROUP BY estado',[j.id])).rows.map(x=>[x.estado,x.n]));
  const filtro=String(q.resultado||'').slice(0,30),buscar=String(q.buscar||'').slice(0,100),offset=Math.max(0,Math.min(100000,parseInt(q.offset)||0)),limite=q.exportar==='1'?10000:100;
- const where="proceso_id=$1 AND ($2='' OR estado=$2 OR ($2='DIFERENCIA' AND (propuesta->>'distancia_m')::numeric>100)) AND ($3='' OR strpos(lower(concat_ws(' ',ficha->>'codigo_cliente',ficha->>'nombre',ficha->>'direccion',ficha->>'localidad',detalle)),lower($3))>0)";
+ const where="proceso_id=$1 AND ($2='' OR estado=$2 OR ($2='DIFERENCIA' AND (propuesta->>'distancia_m')::numeric>100) OR ($2='HASTA_15' AND (propuesta->>'distancia_m')::numeric<=15) OR ($2='ENTRE_16_100' AND (propuesta->>'distancia_m')::numeric>15 AND (propuesta->>'distancia_m')::numeric<=100) OR ($2='HASTA_100' AND (propuesta->>'distancia_m')::numeric<=100) OR ($2='FUERA_RADIO' AND (propuesta->>'distancia_m')::numeric>coalesce(nullif((ficha->>'radio_geocerca')::numeric,0),30)) OR ($2='SIN_PROPUESTA' AND propuesta IS NULL)) AND ($3='' OR strpos(lower(concat_ws(' ',ficha->>'codigo_cliente',ficha->>'nombre',ficha->>'direccion',ficha->>'localidad',detalle)),lower($3))>0)";
  const p=[j.id,filtro,buscar];const total=(await db.query('SELECT count(*)::int AS n FROM public.comercial_geo_revision_items WHERE '+where,p)).rows[0].n;
  const filas=(await db.query('SELECT cliente_id,ficha,propuesta,estado,detalle FROM public.comercial_geo_revision_items WHERE '+where+" ORDER BY ficha->>'codigo_cliente',cliente_id LIMIT $4 OFFSET $5",[...p,limite,offset])).rows;
- const protecciones=(await db.query(`SELECT count(*)::int AS total,count(*) FILTER(WHERE ficha->>'encontrado'='true')::int AS encontrados,count(*) FILTER(WHERE coalesce((ficha->>'encontrado')::boolean,false)=false AND ((ficha->>'historial')::int>0 OR ficha->>'localizador'='true'))::int AS corregidos,count(*) FILTER(WHERE (propuesta->>'distancia_m')::numeric>100)::int AS diferencias FROM public.comercial_geo_revision_items WHERE proceso_id=$1`,[j.id])).rows[0];
+ const protecciones=(await db.query(`SELECT count(*)::int AS total,count(*) FILTER(WHERE ficha->>'encontrado'='true')::int AS encontrados,count(*) FILTER(WHERE coalesce((ficha->>'encontrado')::boolean,false)=false AND ((ficha->>'historial')::int>0 OR ficha->>'localizador'='true'))::int AS corregidos,count(*) FILTER(WHERE propuesta IS NOT NULL)::int AS comparados,count(*) FILTER(WHERE (propuesta->>'distancia_m')::numeric<=15)::int AS hasta_15,count(*) FILTER(WHERE (propuesta->>'distancia_m')::numeric>15 AND (propuesta->>'distancia_m')::numeric<=100)::int AS entre_16_100,count(*) FILTER(WHERE (propuesta->>'distancia_m')::numeric>coalesce(nullif((ficha->>'radio_geocerca')::numeric,0),30))::int AS fuera_radio,count(*) FILTER(WHERE (propuesta->>'distancia_m')::numeric>100)::int AS diferencias FROM public.comercial_geo_revision_items WHERE proceso_id=$1`,[j.id])).rows[0];
  return {proceso:j,resumen,protecciones,total,offset,filas};
  }
  r.get('/revision/rutas',wrap(async(q,s)=>{const a=await actor(q);await preparar(db);const rutas=(await db.query("SELECT r.id,r.nombre FROM public.rutas r WHERE r.sec_empresa_id=$1 AND r.activo AND r.tipo_atencion='PRESENCIAL' ORDER BY r.nombre",[a.empresa_publica_id])).rows;s.set('Cache-Control','no-store').json({rutas});}));
@@ -50,6 +50,30 @@ module.exports=function(db,contexto,options={}){
  await c.query("UPDATE public.comercial_geo_revision_items SET estado='PROGRAMADO' WHERE proceso_id=$1 AND estado='APTO'",[j.id]);
  await c.query("UPDATE public.comercial_geo_revision SET estado='APLICANDO',fase='APLICANDO',actor_id=$2,detalle='Aplicación autorizada por lote.',actualizado_en=now() WHERE id=$1",[j.id,a.usuario_id]);
  });s.json({ok:true});}));
+ r.post('/revision/:id/candidatos',wrap(async(q,s)=>{
+ const a=await actor(q);await preparar(db);
+ await transaccion(a,async c=>{
+ const j=await trabajo(c,a,q.params.id,true);if(!['DIAGNOSTICADO','FINALIZADO'].includes(j.estado))throw fail('Esperá a que termine el diagnóstico.',409);
+ const items=(await c.query("SELECT * FROM public.comercial_geo_revision_items WHERE proceso_id=$1 AND estado='PROTEGIDO' AND propuesta IS NOT NULL AND coalesce((ficha->>'encontrado')::boolean,false)=false AND coalesce((ficha->>'historial')::int,0)=0 AND coalesce((ficha->>'localizador')::boolean,false)=false FOR UPDATE",[j.id])).rows;
+ for(const item of items){
+ const f=(await c.query(core.fichaSQL,[item.cliente_id,j.empresa_id])).rows[0];
+ const out=!f?{estado:'OMITIDO',detalle:'Cliente no disponible.'}:!core.mismaFicha(f,item.ficha)?{estado:'OMITIDO',detalle:'La ficha cambió desde el diagnóstico.'}:core.candidatoRevisado(f,item.propuesta);
+ await guardar(c,j,item,out);
+ }
+ });s.json({ok:true});
+ }));
+ r.post('/revision/:id/aplicar-revisados',wrap(async(q,s)=>{
+ const a=await actor(q);await preparar(db);
+ if(q.body?.confirmar!==true||q.body?.aceptar_origen_sin_verificar!==true)throw fail('Revisá el listado y confirmá expresamente el lote sin historial.');
+ await transaccion(a,async c=>{
+ const j=await trabajo(c,a,q.params.id,true);if(!['DIAGNOSTICADO','FINALIZADO'].includes(j.estado))throw fail('El proceso sigue activo.',409);
+ if((await c.query("SELECT id FROM public.comercial_geo_revision WHERE empresa_id=$1 AND id<>$2 AND estado IN ('DIAGNOSTICANDO','PAUSADO','APLICANDO','REVERTIENDO')",[a.empresa_publica_id,j.id])).rowCount)throw fail('Hay otro proceso activo.',409);
+ const n=(await c.query("SELECT count(*)::int AS n FROM public.comercial_geo_revision_items WHERE proceso_id=$1 AND estado='CANDIDATO'",[j.id])).rows[0].n;
+ if(!n||q.body.cantidad!==n)throw fail('Cambió el listado. Actualizá antes de aprobarlo.',409);
+ await c.query("UPDATE public.comercial_geo_revision_items SET estado='PROGRAMADO',propuesta=propuesta||jsonb_build_object('revision_especial_autorizada',true,'autor_revision',$2::text,'fecha_revision',now()) WHERE proceso_id=$1 AND estado='CANDIDATO'",[j.id,a.usuario_id]);
+ await c.query("UPDATE public.comercial_geo_revision SET estado='APLICANDO',fase='APLICANDO',actor_id=$2,detalle='Lote sin historial aprobado expresamente después de revisar las propuestas.',actualizado_en=now() WHERE id=$1",[j.id,a.usuario_id]);
+ });s.json({ok:true});
+ }));
  r.post('/revision/:id/revertir',wrap(async(q,s)=>{const a=await actor(q);await preparar(db);if(q.body?.confirmar!==true)throw fail('Confirmá la reversión del lote.');
  await transaccion(a,async c=>{const j=await trabajo(c,a,q.params.id,true);if(!['FINALIZADO','DIAGNOSTICADO'].includes(j.estado))throw fail('El proceso sigue activo.',409);
  if((await c.query("SELECT id FROM public.comercial_geo_revision WHERE empresa_id=$1 AND id<>$2 AND estado IN ('DIAGNOSTICANDO','PAUSADO','APLICANDO','REVERTIENDO')",[a.empresa_publica_id,j.id])).rowCount)throw fail('Hay otro proceso activo.',409);
@@ -64,8 +88,10 @@ module.exports=function(db,contexto,options={}){
  const ultimo=(await c.query('SELECT id FROM public.clientes_coordenadas_historial WHERE cliente_id=$1 AND sec_empresa_id=$2 ORDER BY created_at DESC,id DESC LIMIT 1',[f.id,j.empresa_id])).rows[0];
  if(f.encontrado||f.localizador||ultimo?.id!==item.historial_id||Number(f.latitud)!==Number(p.latitud)||Number(f.longitud)!==Number(p.longitud)||f.updated_at!==p.aplicado_updated_at||f.direccion!==old.direccion||f.localidad!==old.localidad)return {estado:'NO_REVERTIDO',detalle:'Se conserva un cambio o una visita posterior al lote.'};
  }else{
- const motivo=core.proteccion(f);if(motivo)return {estado:'PROTEGIDO',detalle:motivo};
+ const motivo=core.proteccion(f),especial=p?.revision_especial_autorizada===true;
+ if(motivo&&(!especial||f.encontrado||Number(f.historial)>0||f.localizador))return {estado:'PROTEGIDO',detalle:motivo};
  if(!core.mismaFicha(f,old))return {estado:'OMITIDO',detalle:'La ficha cambió desde el diagnóstico. No se reemplazó.'};
+ if(especial&&core.candidatoRevisado(f,p).estado!=='CANDIDATO')return {estado:'OMITIDO',detalle:'La propuesta dejó de ser apta para la revisión especial.'};
  if(!p||!base.valida(p.latitud,p.longitud))return {estado:'OMITIDO',detalle:'Propuesta inválida.'};
  }
  await c.query("SELECT set_config('sec.geo_origen',$1,true),set_config('sec.geo_actor',$2,true)",[revertir?'REVISION_DESHACER':'REVISION_LOTE',j.actor_id]);
