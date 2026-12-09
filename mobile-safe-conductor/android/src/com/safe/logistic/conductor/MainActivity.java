@@ -27,8 +27,8 @@ public final class MainActivity extends Activity {
  private int d(int n){return (int)(getResources().getDisplayMetrics().density*n);}
  @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);token=Session.token(this);if(Build.VERSION.SDK_INT>=33)getOnBackInvokedDispatcher().registerOnBackInvokedCallback(0,()->back());if(token.isEmpty())login();else trips();}
  @Override public void onDestroy(){generation++;closeMap();io.shutdown();super.onDestroy();}
- @Override public void onPause(){appVisible=false;mapClock.removeCallbacks(mapTick);if(mapWeb!=null)mapWeb.onPause();super.onPause();}
- @Override public void onResume(){super.onResume();appVisible=true;if(mapWeb!=null)mapWeb.onResume();scheduleMap();}
+ @Override public void onPause(){appVisible=false;mapClock.removeCallbacks(mapTick);if(mapWeb!=null)mapWeb.onPause();HeightVisual.paused(this);super.onPause();}
+ @Override public void onResume(){super.onResume();HeightVisual.resumed(this);appVisible=true;if(mapWeb!=null)mapWeb.onResume();scheduleMap();}
  private void scheduleMap(){mapClock.removeCallbacks(mapTick);if(mapActive&&appVisible)mapClock.postDelayed(mapTick,Math.max(1000,TRAFFIC_INTERVAL-(SystemClock.elapsedRealtime()-lastTraffic)));}
  private void closeMap(){mapActive=false;detailActive=false;mapClock.removeCallbacks(mapTick);if(mapWeb!=null){ViewGroup parent=(ViewGroup)mapWeb.getParent();if(parent!=null)parent.removeView(mapWeb);mapWeb.stopLoading();mapWeb.destroy();mapWeb=null;}}
 

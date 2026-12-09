@@ -70,16 +70,7 @@ public final class HeightService extends Service implements LocationListener {
   String msg=nearby.substring(0,1).toUpperCase(Locale.ROOT)+nearby.substring(1)+" por el recorrido de Safe."+height+" Verificá la señalización. No confirma el paso.";
   notifications.notify(52,notification(CHANNEL,TITLE,msg).setTimeoutAfter(90000).build());
   if(speechReady)voice.speak("Atención. Posible limitación de altura "+nearby+". Verificá la señalización.",TextToSpeech.QUEUE_FLUSH,null,"altura");
-  if(Settings.canDrawOverlays(this)&&getSystemService(PowerManager.class).isInteractive()){
-   removeOverlay();
-   TextView v=new TextView(this);v.setGravity(Gravity.CENTER);v.setPadding(24,24,24,24);
-   v.setTextColor(Color.WHITE);v.setBackgroundColor(0xff681b08);v.setTextSize(27);
-   v.setText("ATENCIÓN\n"+TITLE+"\n\n"+msg);
-   WindowManager.LayoutParams p=new WindowManager.LayoutParams(-1,-1,WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-     WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE|WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,PixelFormat.TRANSLUCENT);
-   p.alpha=0.76f; // One pass-through overlay; below Android's default obscuring threshold.
-   try{windows.addView(v,p);overlay=v;main.postDelayed(()->{if(overlay==v)removeOverlay();},6500);}catch(RuntimeException ignored){}
-  }
+  showVisual("ATENCIÓN\n"+TITLE+"\n\n"+msg);
   try{
    if(outbox.size()>=16)outbox.remove();
    outbox.add(new JSONObject().put("aviso_id",UUID.randomUUID().toString()).put("registrado_ms",System.currentTimeMillis())
@@ -87,6 +78,16 @@ public final class HeightService extends Service implements LocationListener {
       .put("altura_m",Double.isFinite(zone.height)?zone.height:JSONObject.NULL));
    sync();
   }catch(JSONException ignored){}
+ }
+ private void showVisual(String message){
+  removeOverlay();
+  if(!getSystemService(PowerManager.class).isInteractive()||HeightVisual.showLocal(message))return;
+  if(!Settings.canDrawOverlays(this))return;
+  HeightVisual v=new HeightVisual(this,message);
+  WindowManager.LayoutParams p=new WindowManager.LayoutParams(-1,-1,WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+   WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE|WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,PixelFormat.TRANSLUCENT);
+  p.alpha=0.76f;
+  try{windows.addView(v,p);overlay=v;main.postDelayed(()->{if(overlay==v)removeOverlay();},HeightVisual.DURATION_MS);}catch(RuntimeException ignored){}
  }
  @Override public int onStartCommand(Intent i,int flags,int id){
   if(i==null||"STOP".equals(i.getAction())){stopSelf();return START_NOT_STICKY;}
@@ -192,7 +193,7 @@ public final class HeightService extends Service implements LocationListener {
   return result;
  }
  @Override public void onDestroy(){
-  closed=true;activeTrip="";main.removeCallbacksAndMessages(null);gps.removeUpdates(this);removeOverlay();
+  closed=true;activeTrip="";main.removeCallbacksAndMessages(null);gps.removeUpdates(this);removeOverlay();HeightVisual.dismissLocal();
   if(voice!=null){voice.stop();voice.shutdown();}
   io.shutdownNow();network.shutdownNow();notifications.cancel(52);stopForeground(true);super.onDestroy();
  }
