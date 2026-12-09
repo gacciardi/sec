@@ -1,0 +1,262 @@
+{
+  "nombre": "Inspección preentrega Safe",
+  "controles": [
+    {
+      "obligatorio": true,
+      "seccion": "Identificación",
+      "id": "control-1",
+      "texto": "VIN o número de chasis verificado contra la documentación"
+    },
+    {
+      "obligatorio": true,
+      "seccion": "Identificación",
+      "id": "control-2",
+      "texto": "Número de motor verificado cuando corresponda"
+    },
+    {
+      "obligatorio": true,
+      "seccion": "Carrocería y exterior",
+      "id": "control-3",
+      "texto": "Estado de chapa, pintura y vidrios"
+    },
+    {
+      "obligatorio": true,
+      "seccion": "Carrocería y exterior",
+      "id": "control-4",
+      "texto": "Indicios de corrosión exterior"
+    },
+    {
+      "obligatorio": true,
+      "seccion": "Carrocería y exterior",
+      "id": "control-5",
+      "texto": "Luces exteriores y señalización"
+    },
+    {
+      "obligatorio": true,
+      "seccion": "Carrocería y exterior",
+      "id": "control-6",
+      "texto": "Ajuste y estado de espejos"
+    },
+    {
+      "obligatorio": true,
+      "seccion": "Carrocería y exterior",
+      "id": "control-7",
+      "texto": "Apertura y cierre de puertas, capó y baúl"
+    },
+    {
+      "obligatorio": true,
+      "seccion": "Carrocería y exterior",
+      "id": "control-8",
+      "texto": "Limpiaparabrisas y lavaparabrisas"
+    },
+    {
+      "obligatorio": true,
+      "seccion": "Carrocería y exterior",
+      "id": "control-9",
+      "texto": "Accesorios exteriores instalados"
+    },
+    {
+      "obligatorio": true,
+      "seccion": "Habitáculo y equipamiento",
+      "id": "control-10",
+      "texto": "Estado de tapizados y terminaciones"
+    },
+    {
+      "obligatorio": true,
+      "seccion": "Habitáculo y equipamiento",
+      "id": "control-11",
+      "texto": "Instrumental e indicadores del tablero"
+    },
+    {
+      "obligatorio": true,
+      "seccion": "Habitáculo y equipamiento",
+      "id": "control-12",
+      "texto": "Climatización y calefacción"
+    },
+    {
+      "obligatorio": true,
+      "seccion": "Habitáculo y equipamiento",
+      "id": "control-13",
+      "texto": "Audio y pantalla multimedia"
+    },
+    {
+      "obligatorio": true,
+      "seccion": "Habitáculo y equipamiento",
+      "id": "control-14",
+      "texto": "Levantavidrios, cierre centralizado y ajuste eléctrico de espejos"
+    },
+    {
+      "obligatorio": true,
+      "seccion": "Habitáculo y equipamiento",
+      "id": "control-15",
+      "texto": "Bocina e iluminación interior"
+    },
+    {
+      "obligatorio": true,
+      "seccion": "Habitáculo y equipamiento",
+      "id": "control-16",
+      "texto": "Cámaras frontal, trasera y laterales según equipamiento"
+    },
+    {
+      "obligatorio": true,
+      "seccion": "Habitáculo y equipamiento",
+      "id": "control-17",
+      "texto": "Corrosión visible en el habitáculo"
+    },
+    {
+      "obligatorio": true,
+      "seccion": "Mecánica y sistemas",
+      "id": "control-18",
+      "texto": "Batería y sistema eléctrico"
+    },
+    {
+      "obligatorio": true,
+      "seccion": "Mecánica y sistemas",
+      "id": "control-19",
+      "texto": "Componentes del aire acondicionado"
+    },
+    {
+      "obligatorio": true,
+      "seccion": "Mecánica y sistemas",
+      "id": "control-20",
+      "texto": "Aceite de motor"
+    },
+    {
+      "obligatorio": true,
+      "seccion": "Mecánica y sistemas",
+      "id": "control-21",
+      "texto": "Lubricante de transmisión y diferencial según versión"
+    },
+    {
+      "obligatorio": true,
+      "seccion": "Mecánica y sistemas",
+      "id": "control-22",
+      "texto": "Refrigerante y líquido de frenos"
+    },
+    {
+      "obligatorio": true,
+      "seccion": "Mecánica y sistemas",
+      "id": "control-23",
+      "texto": "Fluido de dirección hidráulica, si aplica"
+    },
+    {
+      "obligatorio": true,
+      "seccion": "Mecánica y sistemas",
+      "id": "control-24",
+      "texto": "Líquido lavaparabrisas"
+    },
+    {
+      "obligatorio": true,
+      "seccion": "Mecánica y sistemas",
+      "id": "control-25",
+      "texto": "Neumáticos y auxilio, si aplica"
+    },
+    {
+      "obligatorio": true,
+      "seccion": "Mecánica y sistemas",
+      "id": "control-26",
+      "texto": "Pedal y respuesta de frenos"
+    },
+    {
+      "obligatorio": true,
+      "seccion": "Mecánica y sistemas",
+      "id": "control-27",
+      "texto": "Suspensión y dirección"
+    },
+    {
+      "obligatorio": true,
+      "seccion": "Mecánica y sistemas",
+      "id": "control-28",
+      "texto": "Escape: estado, ruidos y fugas"
+    },
+    {
+      "obligatorio": true,
+      "seccion": "Mecánica y sistemas",
+      "id": "control-29",
+      "texto": "Arranque, funcionamiento y cambios de marcha"
+    },
+    {
+      "obligatorio": true,
+      "seccion": "Mecánica y sistemas",
+      "id": "control-30",
+      "texto": "Corrosión visible en componentes mecánicos"
+    },
+    {
+      "obligatorio": true,
+      "seccion": "Documentación y elementos de entrega",
+      "id": "control-31",
+      "texto": "Manual del propietario y documentación de garantía"
+    },
+    {
+      "obligatorio": true,
+      "seccion": "Documentación y elementos de entrega",
+      "id": "control-32",
+      "texto": "Llaves principal y de repuesto"
+    },
+    {
+      "obligatorio": true,
+      "seccion": "Documentación y elementos de entrega",
+      "id": "control-33",
+      "texto": "Herramientas, triángulo y botiquín según equipamiento"
+    },
+    {
+      "obligatorio": true,
+      "seccion": "Documentación y elementos de entrega",
+      "id": "control-34",
+      "texto": "Registro de inspección preentrega"
+    },
+    {
+      "obligatorio": true,
+      "seccion": "Prueba de manejo",
+      "id": "control-35",
+      "texto": "Arranque con motor frío y a temperatura de funcionamiento"
+    },
+    {
+      "obligatorio": true,
+      "seccion": "Prueba de manejo",
+      "id": "control-36",
+      "texto": "Respuesta al acelerar"
+    },
+    {
+      "obligatorio": true,
+      "seccion": "Prueba de manejo",
+      "id": "control-37",
+      "texto": "Ruidos o vibraciones durante la marcha"
+    },
+    {
+      "obligatorio": true,
+      "seccion": "Prueba de manejo",
+      "id": "control-38",
+      "texto": "Funcionamiento de transmisión y embrague según versión"
+    },
+    {
+      "obligatorio": true,
+      "seccion": "Prueba de manejo",
+      "id": "control-39",
+      "texto": "Respuesta de frenado"
+    },
+    {
+      "obligatorio": true,
+      "seccion": "Prueba de manejo",
+      "id": "control-40",
+      "texto": "Estabilidad durante el recorrido"
+    }
+  ],
+  "opciones": [
+    {
+      "nombre": "Conforme",
+      "id": "conforme",
+      "tipo": "CONFORME"
+    },
+    {
+      "nombre": "No conforme",
+      "id": "no-conforme",
+      "tipo": "NO_CONFORME"
+    },
+    {
+      "nombre": "No aplica",
+      "id": "no-aplica",
+      "tipo": "NO_APLICA"
+    }
+  ]
+}

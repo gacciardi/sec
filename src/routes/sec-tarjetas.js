@@ -1,6 +1,7 @@
  'use strict';
 const crypto=require('node:crypto');
 const catalogo=[
+ {id:'safe-pdi',nombre:'Inspecciones PDI',url:'safe-pdi.html',sectores:['PDI'],roles:['ADMIN','SUPERVISOR','OPERADOR']},
  {id:'safe-posiciones',nombre:'Posición de camiones',url:'safe-posiciones.html',sectores:['LOGISTICA'],roles:['ADMIN','SUPERVISOR','OPERADOR']},
  {id:'safe-warehouse',nombre:'Operación de Warehouse',url:'safe-warehouse.html',sectores:['WAREHOUSE'],roles:['ADMIN','SUPERVISOR','OPERADOR']},
  {id:'safe-logistica',nombre:'Operación logística',url:'safe-logistica.html',sectores:['DISTRIBUCION'],roles:['ADMIN','SUPERVISOR','OPERADOR']},
