@@ -20,7 +20,7 @@ import org.json.*;
 
 public final class HeightService extends Service implements LocationListener {
  static final String TITLE="Posible limitación de altura";
- static final String CHANNEL="safe-altura", WATCH="safe-altura-control";
+ static final String CHANNEL="safe-altura-v2", WATCH="safe-altura-control";
  private static final String CATALOG="https://sec-supervisor.onrender.com/assets/datos/safe-alturas-ar.json";
  private final Handler main=new Handler(Looper.getMainLooper());
  private final ExecutorService io=Executors.newSingleThreadExecutor();
@@ -46,7 +46,13 @@ public final class HeightService extends Service implements LocationListener {
   gps=getSystemService(LocationManager.class);windows=getSystemService(WindowManager.class);
   notifications=getSystemService(NotificationManager.class);
   notifications.createNotificationChannel(new NotificationChannel(WATCH,"Estado del control de altura",NotificationManager.IMPORTANCE_LOW));
-  notifications.createNotificationChannel(new NotificationChannel(CHANNEL,"Avisos de limitación de altura",NotificationManager.IMPORTANCE_HIGH));
+  NotificationChannel alerts=new NotificationChannel(CHANNEL,"Avisos de limitación de altura",NotificationManager.IMPORTANCE_HIGH);
+  alerts.setDescription("Voz y vibración del aviso de altura, incluso con el teléfono bloqueado");
+  alerts.setLockscreenVisibility(Notification.VISIBILITY_PRIVATE);
+  alerts.setSound(null,null); // Voice is spoken separately; do not play a competing sound.
+  alerts.setVibrationPattern(new long[]{0,350,170,350,170,500});
+  alerts.enableVibration(true);
+  notifications.createNotificationChannel(alerts);
   voice=new TextToSpeech(this,result->{if(result==TextToSpeech.SUCCESS&&!closed&&voice!=null)
     speechReady=voice.setLanguage(new Locale("es","AR"))>=TextToSpeech.LANG_AVAILABLE;});
  }
@@ -68,7 +74,10 @@ public final class HeightService extends Service implements LocationListener {
   String nearby=metres<150?"muy cerca":String.format(new Locale("es","AR"),"a %.1f km",rounded/1000.0);
   String height=Double.isFinite(zone.height)?String.format(new Locale("es","AR")," Mínima informada: %.2f m.",zone.height):" Altura no informada.";
   String msg=nearby.substring(0,1).toUpperCase(Locale.ROOT)+nearby.substring(1)+" por el recorrido de Safe."+height+" Verificá la señalización. No confirma el paso.";
-  notifications.notify(52,notification(CHANNEL,TITLE,msg).setTimeoutAfter(90000).build());
+  Notification lockscreen=notification(CHANNEL,TITLE,"Verificá la señalización.")
+    .setVisibility(Notification.VISIBILITY_PUBLIC).build();
+  notifications.notify(52,notification(CHANNEL,TITLE,msg)
+    .setVisibility(Notification.VISIBILITY_PRIVATE).setPublicVersion(lockscreen).setTimeoutAfter(90000).build());
   if(speechReady)voice.speak("Atención. Posible limitación de altura "+nearby+". Verificá la señalización.",TextToSpeech.QUEUE_FLUSH,null,"altura");
   showVisual("ATENCIÓN\n"+TITLE+"\n\n"+msg);
   try{
@@ -81,7 +90,8 @@ public final class HeightService extends Service implements LocationListener {
  }
  private void showVisual(String message){
   removeOverlay();
-  if(!getSystemService(PowerManager.class).isInteractive()||HeightVisual.showLocal(message))return;
+  if(!getSystemService(PowerManager.class).isInteractive()||
+    getSystemService(KeyguardManager.class).isKeyguardLocked()||HeightVisual.showLocal(message))return;
   if(!Settings.canDrawOverlays(this))return;
   HeightVisual v=new HeightVisual(this,message);
   WindowManager.LayoutParams p=new WindowManager.LayoutParams(-1,-1,WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
