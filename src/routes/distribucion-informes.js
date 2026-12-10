@@ -10,6 +10,13 @@ module.exports=function(db,prepararBase,options={}){
  r.put('/informes-rendimiento/config',wrap(async(q,s)=>{const minutos=q.body?.detencion_minutos;if(!Number.isInteger(minutos)||minutos<5||minutos>240)throw Object.assign(Error('Ingresá entre 5 y 240 minutos.'),{status:400});await preparar();await db.query('INSERT INTO distribucion.informes_config(empresa_id,detencion_minutos,actor_id) VALUES($1,$2,$3) ON CONFLICT(empresa_id) DO UPDATE SET detencion_minutos=excluded.detencion_minutos,actor_id=excluded.actor_id,actualizado_en=now()',[q.actor.empresa_id,minutos,q.actor.id]);s.json({ok:true});}));
 
 
+ r.get('/informes-rendimiento/clientes-sin-telefono.xlsx',wrap(async(q,s)=>{
+  await preparar();const servicio=require('../services/distribucion-clientes-sin-telefono');
+  const filas=await servicio.listar(db,q.actor.empresa_id),buffer=await servicio.excel(filas);
+  const fecha=new Date().toLocaleDateString('en-CA',{timeZone:'America/Argentina/Buenos_Aires'});
+  s.set({'Cache-Control':'no-store','Content-Type':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','Content-Disposition':'attachment; filename="clientes-sin-telefono-'+fecha+'.xlsx"'}).send(Buffer.from(buffer));
+ }));
+
  r.get('/informes-rendimiento/fallidos',wrap(async(q,s)=>{
   const hoy=new Date().toLocaleDateString('en-CA',{timeZone:'America/Argentina/Buenos_Aires'});
   await preparar();await require('../services/whatsapp-confirmaciones-sec').preparar(db);
@@ -39,8 +46,7 @@ module.exports=function(db,prepararBase,options={}){
   const [desde,hasta]=periodo(q.query.desde||reloj.hoy,q.query.hasta||q.query.desde||reloj.hoy),empresa=q.actor.empresa_id,args=[empresa,desde,hasta];
   const minutos=(await db.query('SELECT detencion_minutos FROM distribucion.informes_config WHERE empresa_id=$1',[empresa])).rows[0]?.detencion_minutos||15;
   const tablas=(await db.query("SELECT to_regclass('distribucion.telefonos_clientes') AS telefonos,to_regclass('distribucion.cusat_puntos') AS cusat,to_regclass('distribucion.whatsapp_sec_operaciones') AS operaciones")).rows[0];
-  const base=`FROM distribucion.clientes dc JOIN public.clientes c ON c.id=dc.cliente_id AND c.deleted_at IS NULL AND c.activo=true ${tablas.telefonos?'LEFT JOIN distribucion.telefonos_clientes t ON t.empresa_id=dc.empresa_id AND t.cliente_id=dc.cliente_id':''} WHERE dc.empresa_id=$1`;
-  const phone=tablas.telefonos?"nullif(trim(t.telefono),'')":"NULL::text";
+  const {base,phone}=require('../services/distribucion-clientes-sin-telefono').coberturaBase(!!tablas.telefonos);
   const cobertura=(await db.query(`SELECT count(*)::int AS clientes,count(*) FILTER(WHERE ${phone} IS NULL)::int AS sin_telefono,count(*) FILTER(WHERE ${phone} IS NOT NULL AND ${phone} !~ '^\\+[1-9][0-9]{7,14}$')::int AS telefono_invalido,count(*) FILTER(WHERE ${phone} ~ '^\\+[1-9][0-9]{7,14}$')::int AS con_telefono ${base}`,[empresa])).rows[0];
   const pendientes=(await db.query(`SELECT dc.codigo,c.nombre,c.direccion,c.localidad ${base} AND (${phone} IS NULL OR ${phone} !~ '^\\+[1-9][0-9]{7,14}$') ORDER BY c.nombre,dc.codigo LIMIT 201`,[empresa])).rows;
   const mensajes=(await db.query(`SELECT count(*)::int AS detecciones,count(DISTINCT codigo_cliente)::int AS clientes_detectados,count(*) FILTER(WHERE envio_estado='ACEPTADO_META')::int AS aceptados_meta,count(*) FILTER(WHERE envio_estado='REVISAR_RESULTADO' AND NOT (envio_estado='NO_ENVIADO' OR (envio_estado='REVISAR_RESULTADO' AND meta_mensaje_id IS NULL AND envio_detalle LIKE '%Código 80008.%')))::int AS revisar,count(*) FILTER(WHERE (envio_estado='NO_ENVIADO' OR (envio_estado='REVISAR_RESULTADO' AND meta_mensaje_id IS NULL AND envio_detalle LIKE '%Código 80008.%')))::int AS no_enviados,count(*) FILTER(WHERE envio_estado='ENVIANDO')::int AS enviando,count(*) FILTER(WHERE envio_estado='OMITIDO')::int AS omitidos,count(*) FILTER(WHERE envio_estado IS NULL)::int AS preparados FROM distribucion.avisos_cercania_preparados WHERE empresa_id=$1 AND fecha BETWEEN $2::date AND $3::date`,args)).rows[0];
