@@ -72,7 +72,7 @@ public final class HeightService extends Service implements LocationListener {
   int rounded=(int)Math.max(100,Math.round(metres/100)*100);
   // Avoid claiming there are 100 m remaining when the fix is already close.
   String nearby=metres<150?"muy cerca":String.format(new Locale("es","AR"),"a %.1f km",rounded/1000.0);
-  String height=Double.isFinite(zone.height)?String.format(new Locale("es","AR")," Mínima informada: %.2f m.",zone.height):" Altura no informada.";
+  String height=Double.isFinite(zone.height)?String.format(new Locale("es","AR")," Mínima informada en el tramo: %.2f m.",zone.height):" Altura no informada.";
   String msg=nearby.substring(0,1).toUpperCase(Locale.ROOT)+nearby.substring(1)+" por el recorrido de Safe."+height+" Verificá la señalización. No confirma el paso.";
   Notification lockscreen=notification(CHANNEL,TITLE,"Verificá la señalización.")
     .setVisibility(Notification.VISIBILITY_PUBLIC).build();
@@ -134,7 +134,7 @@ public final class HeightService extends Service implements LocationListener {
   if(m==null){notice("Fuera del trazado de Safe o sentido incierto. Actualizá el recorrido al detenerte.");return;}
   notice("Control activo sobre el recorrido de Safe. No valida el paso.");
   if(now-lastWarn<45000)return;
-  HeightRoute.Zone zone=route.next(m.along,warned);
+  HeightRoute.Zone zone=route.nextNotice(m.along,warned,Math.min(1800,45.0*l.getSpeed()+150));
   if(zone!=null){warned.addAll(zone.ids);lastWarn=now;warn(zone,zone.start-m.along);}
  }
  @Override public void onProviderDisabled(String p){notice("GPS desactivado. No se pueden emitir alertas.");}

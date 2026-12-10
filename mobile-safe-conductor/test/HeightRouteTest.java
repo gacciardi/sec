@@ -34,6 +34,13 @@ class HeightRouteTest {
   check(route.next(route.locate(-34.947,-58,0,5).along,new HashSet<>())==null,"already passed");
   check(route.zones.get(1).unknown,"retains unreported height");
   try{HeightRoute.decode("????~~~~");throw new AssertionError("invalid polyline");}catch(IllegalArgumentException ok){}
-  System.out.println("HeightRoute: 10 checks passed");
+  HeightRoute recovered=new HeightRoute(road,Arrays.asList(
+    new HeightRoute.Point(-34.9499,-58,4.3),new HeightRoute.Point(-34.9418,-58,4.0)));
+  HeightRoute.Match late=recovered.locate(-34.9500,-58,0,5);
+  check(recovered.zones.size()==2,"late GPS encounters two distinct segments");
+  HeightRoute.Zone combined=recovered.nextNotice(late.along,new HashSet<>(),1275);
+  check(combined.ids.size()==2&&combined.height==4.0,"one alert includes both restrictions within cooldown travel");
+  check(recovered.nextNotice(late.along,combined.ids,1275)==null,"no repeated notification after combined notice");
+  System.out.println("HeightRoute: 13 checks passed");
  }
 }

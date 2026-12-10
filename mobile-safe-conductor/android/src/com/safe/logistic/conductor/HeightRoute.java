@@ -90,6 +90,19 @@ final class HeightRoute {
   for(Zone z:zones)if(z.start>=along&&z.start-along<=ADVANCE&&Collections.disjoint(z.ids,warned))return z;
   return null;
  }
+ // Merge nearby candidates into the same notice when GPS resumes late.
+ Zone nextNotice(double along,Set<Integer> warned,double span){
+  Zone first=next(along,warned);
+  if(first==null)return null;
+  Set<Integer> ids=new HashSet<>(first.ids);
+  double end=first.end,height=first.height;boolean unknown=first.unknown;
+  for(Zone z:zones){
+   if(z.start<=first.start||z.start-first.start>span||z.start-along>ADVANCE||!Collections.disjoint(z.ids,warned))continue;
+   ids.addAll(z.ids);end=Math.max(end,z.end);unknown|=z.unknown;
+   if(Double.isFinite(z.height)&&(!Double.isFinite(height)||z.height<height))height=z.height;
+  }
+  return new Zone(first.start,end,height,ids,unknown);
+ }
  static List<Point> decode(String value) {
   if(value==null||value.length()<4||value.length()>300000)throw new IllegalArgumentException("Trazado inválido");
   List<Point> points=new ArrayList<>();int[] at={0};long lat=0,lon=0;
