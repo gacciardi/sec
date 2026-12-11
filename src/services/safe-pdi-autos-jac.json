@@ -1,0 +1,731 @@
+{
+  "nombre": "PDI Autos · JAC",
+  "tipo": "AUTOS",
+  "origen": "JAC-20261211",
+  "controles": [
+    {
+      "id": "jac-1",
+      "seccion": "Ruedas e identificación",
+      "texto": "Torque en tuercas de rueda (Valores)",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-2",
+      "seccion": "Ruedas e identificación",
+      "texto": "Estado de los neumáticos",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-3",
+      "seccion": "Ruedas e identificación",
+      "texto": "Presión de neumáticos",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-4",
+      "seccion": "Ruedas e identificación",
+      "texto": "Auxilio",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-5",
+      "seccion": "Ruedas e identificación",
+      "texto": "Grabado de cristales",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-6",
+      "seccion": "Ruedas e identificación",
+      "texto": "Colocar etiquetas VIS",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-7",
+      "seccion": "Pedales y audio",
+      "texto": "Lavado exterior",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-8",
+      "seccion": "Pedales y audio",
+      "texto": "Funcionamiento y juego libre del pedal de embrague",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-9",
+      "seccion": "Pedales y audio",
+      "texto": "Tensión y juego libre pedal de freno",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-10",
+      "seccion": "Pedales y audio",
+      "texto": "Funcionamiento del pedal acelerador",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-11",
+      "seccion": "Pedales y audio",
+      "texto": "Fusiblera, tapa y fusibles de repuestos",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-12",
+      "seccion": "Pedales y audio",
+      "texto": "Ajustes de radio (en español)",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-13",
+      "seccion": "Pedales y audio",
+      "texto": "Funcionamiento del sistema de audio (CD/Video/USB/Antena)",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-14",
+      "seccion": "Pedales y audio",
+      "texto": "Parlantes",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-15",
+      "seccion": "Cabina y funcionamiento",
+      "texto": "Funcionamiento de la regulación de la columna de dirección",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-16",
+      "seccion": "Cabina y funcionamiento",
+      "texto": "Funcionamiento de alarmas y luces de advertencia",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-17",
+      "seccion": "Cabina y funcionamiento",
+      "texto": "AT indicador de marcha en display",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-18",
+      "seccion": "Cabina y funcionamiento",
+      "texto": "AT protector de arranque (en D no debe arrancar el motor)",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-19",
+      "seccion": "Cabina y funcionamiento",
+      "texto": "Luces de alarmas",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-20",
+      "seccion": "Cabina y funcionamiento",
+      "texto": "Normal funcionamiento del motor /velocidad de ralentí normal",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-21",
+      "seccion": "Cabina y funcionamiento",
+      "texto": "Lava parabrisas frontal y posterior (picos lava cristal)",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-22",
+      "seccion": "Cabina y funcionamiento",
+      "texto": "Funcionamiento de los limpiaparabrisas",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-23",
+      "seccion": "Cabina y funcionamiento",
+      "texto": "Luces de posición y patente",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-24",
+      "seccion": "Cabina y funcionamiento",
+      "texto": "Luces bajas, altas , Cambio de luces",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-25",
+      "seccion": "Cabina y funcionamiento",
+      "texto": "Luces antiniebla delanteras y traseras",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-26",
+      "seccion": "Cabina y funcionamiento",
+      "texto": "Luces de giro y Baliza",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-27",
+      "seccion": "Cabina y funcionamiento",
+      "texto": "Luz de freno",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-28",
+      "seccion": "Cabina y funcionamiento",
+      "texto": "Luz de marcha atrás",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-29",
+      "seccion": "Cabina y funcionamiento",
+      "texto": "Dimmer del tablero instrumentos",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-30",
+      "seccion": "Cabina y funcionamiento",
+      "texto": "Luz de guantera y cenicero",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-31",
+      "seccion": "Cabina y funcionamiento",
+      "texto": "Sonido de la bocina",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-32",
+      "seccion": "Cabina y funcionamiento",
+      "texto": "Encendedor",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-33",
+      "seccion": "Cabina y funcionamiento",
+      "texto": "Apertura de techo corredizo y funcionamiento",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-34",
+      "seccion": "Cabina y funcionamiento",
+      "texto": "Desempañador trasero y luz indicadora",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-35",
+      "seccion": "Cabina y funcionamiento",
+      "texto": "Funcionamiento del A/C.",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-36",
+      "seccion": "Cabina y funcionamiento",
+      "texto": "Distintas posiciones de salida del A/C y la recirculación",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-37",
+      "seccion": "Cabina y funcionamiento",
+      "texto": "Funcionamiento de calefacción y ventilación",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-38",
+      "seccion": "Cabina y funcionamiento",
+      "texto": "Funcionamiento de las teclas de accionamiento de vidrios eléctricos",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-39",
+      "seccion": "Cabina y funcionamiento",
+      "texto": "Traba de los vidrios eléctricos",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-40",
+      "seccion": "Cabina y funcionamiento",
+      "texto": "Cierre centralizado",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-41",
+      "seccion": "Cabina y funcionamiento",
+      "texto": "Funcionamiento de los espejos retrovisores eléctricos",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-42",
+      "seccion": "Cabina y funcionamiento",
+      "texto": "Luz emergencia de motor aun funcionando",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-43",
+      "seccion": "Cabina y funcionamiento",
+      "texto": "Angulo de ruedas con posición del volante derecho",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-44",
+      "seccion": "Cabina y funcionamiento",
+      "texto": "Parasoles y espejo interior",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-45",
+      "seccion": "Cabina y funcionamiento",
+      "texto": "Luz interior  (ON / DOOR / OFF)",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-46",
+      "seccion": "Cabina y funcionamiento",
+      "texto": "Cinturones de seguridad (anclaje/cierre/enrollador/reg. de altura)",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-47",
+      "seccion": "Cabina y funcionamiento",
+      "texto": "Palancas de movimiento de asientos (memorias)",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-48",
+      "seccion": "Cabina y funcionamiento",
+      "texto": "Anclaje de los apoyacabezas",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-49",
+      "seccion": "Cabina y funcionamiento",
+      "texto": "Funcionamiento de alza cristales",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-50",
+      "seccion": "Fluidos y suspensión",
+      "texto": "Perdidas de fluidos",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-51",
+      "seccion": "Fluidos y suspensión",
+      "texto": "Anclaje de suspensiones",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-52",
+      "seccion": "Puertas y accesos",
+      "texto": "Palanca de apertura interna baúl",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-53",
+      "seccion": "Puertas y accesos",
+      "texto": "Apertura tapa de combustible",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-54",
+      "seccion": "Puertas y accesos",
+      "texto": "Traba apertura de puertas traseras niños",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-55",
+      "seccion": "Puertas y accesos",
+      "texto": "Burletes",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-56",
+      "seccion": "Puertas y accesos",
+      "texto": "Ensamble de paneles de puerta.",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-57",
+      "seccion": "Puertas y accesos",
+      "texto": "Correcto cierre de puertas",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-58",
+      "seccion": "Puertas y accesos",
+      "texto": "Apertura y cierre del portón trasero, comprobar amortiguadores.",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-59",
+      "seccion": "Puertas y accesos",
+      "texto": "Verificar cierre centralizado desde el llavero",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-60",
+      "seccion": "Puertas y accesos",
+      "texto": "Alarma",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-61",
+      "seccion": "Interior y limpieza",
+      "texto": "Ensambles de paneles del tablero y techo",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-62",
+      "seccion": "Interior y limpieza",
+      "texto": "Tapizados",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-63",
+      "seccion": "Interior y limpieza",
+      "texto": "Alfombras",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-64",
+      "seccion": "Interior y limpieza",
+      "texto": "Consolas",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-65",
+      "seccion": "Interior y limpieza",
+      "texto": "Interruptores de luz interior",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-66",
+      "seccion": "Interior y limpieza",
+      "texto": "Aspirado interior",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-67",
+      "seccion": "Capó y batería",
+      "texto": "Traba capot y bisagras",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-68",
+      "seccion": "Capó y batería",
+      "texto": "Bornes de batería",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-69",
+      "seccion": "Capó y batería",
+      "texto": "Batería (Marca/fecha de fabricación/ Impresión de reporte de estado)",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-70",
+      "seccion": "Niveles y seguridad",
+      "texto": "Nivel liquido de frenos",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-71",
+      "seccion": "Niveles y seguridad",
+      "texto": "Nivel liquido hidráulico",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-72",
+      "seccion": "Niveles y seguridad",
+      "texto": "Nivel aceite motor",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-73",
+      "seccion": "Niveles y seguridad",
+      "texto": "Nivel refrigerante",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-74",
+      "seccion": "Niveles y seguridad",
+      "texto": "Nivel aceite pedal embrague",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-75",
+      "seccion": "Niveles y seguridad",
+      "texto": "Nivel liquido lavaparabrisas",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-76",
+      "seccion": "Niveles y seguridad",
+      "texto": "Tensión de correas",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-77",
+      "seccion": "Niveles y seguridad",
+      "texto": "Traba antirrobo columna de dirección",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-78",
+      "seccion": "Niveles y seguridad",
+      "texto": "Accionamiento del freno de mano",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-79",
+      "seccion": "Carrocería y cristales",
+      "texto": "Golpes, rayas, deformaciones en chapa y plásticos",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-80",
+      "seccion": "Carrocería y cristales",
+      "texto": "Marcos de puerta (revestimiento adhesivo)",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-81",
+      "seccion": "Carrocería y cristales",
+      "texto": "Molduras, insignias, porta patente, antena",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-82",
+      "seccion": "Carrocería y cristales",
+      "texto": "Cromados",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-83",
+      "seccion": "Carrocería y cristales",
+      "texto": "Presencia de óxidos",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-84",
+      "seccion": "Carrocería y cristales",
+      "texto": "Estado de las ópticas",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-85",
+      "seccion": "Carrocería y cristales",
+      "texto": "Estado de los cristales",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-86",
+      "seccion": "Prueba de funcionamiento",
+      "texto": "Ruidos anormales en suspensión",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-87",
+      "seccion": "Prueba de funcionamiento",
+      "texto": "Ruidos anormales al frenar",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-88",
+      "seccion": "Prueba de funcionamiento",
+      "texto": "Dirección hasta ambos topes",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-89",
+      "seccion": "Prueba de funcionamiento",
+      "texto": "Ingreso de todas las marchas",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-90",
+      "seccion": "Prueba de funcionamiento",
+      "texto": "Funcionamiento de los botones de odómetro y resetear a 0 (cero)",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-91",
+      "seccion": "Prueba de funcionamiento",
+      "texto": "Accionamiento de electro-ventilador",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-92",
+      "seccion": "Prueba de funcionamiento",
+      "texto": "Humos anormales en escape",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-93",
+      "seccion": "Elementos de entrega",
+      "texto": "Films carrocería",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-94",
+      "seccion": "Elementos de entrega",
+      "texto": "Films ruedas",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-95",
+      "seccion": "Elementos de entrega",
+      "texto": "Kit herramientas",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-96",
+      "seccion": "Elementos de entrega",
+      "texto": "Crique",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-97",
+      "seccion": "Elementos de entrega",
+      "texto": "Manual de usuario",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-98",
+      "seccion": "Elementos de entrega",
+      "texto": "Manual de Mantenimiento y Garantía",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-99",
+      "seccion": "Elementos de entrega",
+      "texto": "Corroborar funcionamiento de todas las llaves (arranque y cerraduras)",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-100",
+      "seccion": "Elementos de entrega",
+      "texto": "Daños eventuales bajo piso",
+      "obligatorio": true,
+      "activo": true
+    },
+    {
+      "id": "jac-101",
+      "seccion": "Elementos de entrega",
+      "texto": "Agregado de combustible",
+      "obligatorio": true,
+      "activo": true
+    }
+  ],
+  "opciones": [
+    {
+      "id": "conforme",
+      "nombre": "OK",
+      "tipo": "CONFORME"
+    },
+    {
+      "id": "no-conforme",
+      "nombre": "NO OK",
+      "tipo": "NO_CONFORME"
+    },
+    {
+      "id": "no-aplica",
+      "nombre": "NO APLICA",
+      "tipo": "NO_APLICA"
+    }
+  ]
+}
