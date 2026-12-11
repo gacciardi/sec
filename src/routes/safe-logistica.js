@@ -29,7 +29,7 @@ module.exports=function(db,actor,options={}){
   }
   n();
  }catch(e){n(e);}});
- r.use('/safe/planificacion',PLAN.crear(db,S));AVISOS.arrancar(db,S);
+ r.use('/safe/planificacion',PLAN.crear(db,S));r.use('/safe/reparaciones',require('./safe-reparaciones')(db));require('../services/safe-reparaciones-avisos').arrancar(db);AVISOS.arrancar(db,S);
  const eid=q=>q.safe.id,aid=q=>q.safe.actor.usuario_id||q.safe.actor.id;
  const soloAdmin=q=>{if(q.safe.actor.rol!=='ADMIN')throw S.fail('Solo administración puede gestionar accesos de clientes',403);};
 
@@ -132,6 +132,7 @@ module.exports=function(db,actor,options={}){
  r.use('/safe',(e,q,s,n)=>s.status(e.status||500).json({error:e.status?e.message:'No se pudo completar la operación logística. Volvé a intentar.'}));
  return r;
 };
+
 
 
 
