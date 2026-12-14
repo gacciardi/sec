@@ -12,7 +12,18 @@ module.exports=function(db,{master,clave,verifica,hash}){
   if(!c.rowCount)throw fail('Iniciá sesión en SEC',401);const a={...c.rows[0],es_master:false};a.sectores=await permisos.resolver(a,'COMERCIAL');return a;
  }
  async function administrador(q,empresa){const a=await actor(q);if(a.rol!=='ADMIN')throw fail('Solo Master y administradores de empresa',403);if(!a.es_master&&String(empresa||'').trim().toLowerCase()!==String(a.empresa).toLowerCase())throw fail('Solo podés gestionar usuarios de tu empresa',403);return a;}
- router.get('/acceso/empresas',wrap(async(q,s)=>{const r=await db.query('SELECT codigo,nombre FROM public.empresas WHERE activo=true ORDER BY nombre,codigo');s.set('Cache-Control','no-store').json(r.rows);}));
+ // No se publica el padrón de empresas antes de iniciar sesión.
+ router.get('/acceso/empresas',wrap(async(q,s)=>{const a=await actor(q);const r=await db.query('SELECT codigo,nombre FROM public.empresas WHERE activo=true AND ($1::boolean OR lower(codigo)=lower($2)) ORDER BY nombre,codigo',[a.es_master===true,a.empresa]);s.set('Cache-Control','no-store').json(r.rows);}));
+ router.get('/acceso/empresa/:codigo',wrap(async(q,s)=>{
+  const codigo=String(q.params.codigo||'').toLowerCase();
+  if(!/^[a-z0-9_-]{1,50}$/.test(codigo))throw fail('Ingreso no disponible',404);
+  const key='identidad:'+q.ip,now=Date.now();for(const [k,v]of attempts)if(v.until<now)attempts.delete(k);
+  if(attempts.size>10000&&!attempts.has(key))throw fail('Reintentá más tarde',429);
+  const limite=attempts.get(key)||{n:0,until:now+60000};attempts.set(key,limite);if(++limite.n>60)throw fail('Reintentá en un minuto',429);
+  const e=(await db.query('SELECT id,codigo,nombre FROM public.empresas WHERE lower(codigo)=$1 AND activo',[codigo])).rows[0];
+  if(!e)throw fail('Ingreso no disponible',404);
+  s.set('Cache-Control','no-store').json({codigo:e.codigo,nombre:e.nombre,logo:await require('../services/sec-logo-empresa').leer(db,e.id)});
+ }));
  router.post('/acceso/login',wrap(async(q,s)=>{
   const ip=q.ip||'local',now=Date.now();for(const [k,v]of attempts)if(v.until<now)attempts.delete(k);if(attempts.size>10000&&!attempts.has(ip))throw fail('Reintentá más tarde',429);const a=attempts.get(ip)||{n:0,until:now+60000};attempts.set(ip,a);if(++a.n>20)throw fail('Esperá un minuto antes de reintentar',429);
   const b=q.body||{};if(typeof b.empresa!=='string'||typeof b.usuario!=='string'||!b.usuario.trim()||b.usuario.length>40||typeof b.clave!=='string'||!b.clave||b.clave.length>128)throw fail('Completá empresa, usuario y contraseña');await iniciar();await master.iniciar();
