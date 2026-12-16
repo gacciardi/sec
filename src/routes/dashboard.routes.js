@@ -3,6 +3,7 @@ const rotacionVisitaSEC=require('../services/clientes-rotacion');
 ﻿const express = require("express");
 const db = agendaExcepcionalSEC.optimizar(require("../config/database"));
 
+const {clasificar:estadoSeguimiento}=require('../services/dashboard-estado-gps');
 const router = express.Router();
 router.use(agendaExcepcionalSEC.middleware(db));
 
@@ -224,8 +225,17 @@ router.get("/vendedores", async (req, res) => {
         COALESCE(v.visitados,0) AS visitados,
         lg.fecha_hora AS ultimo_gps,
         va.hora_llegada AS llegada_actual,
-        va.cliente_actual
+        va.cliente_actual,
+        se.estado AS estado_sesion,
+        se.cierre_sesion
       FROM usuarios u
+      LEFT JOIN LATERAL (
+        SELECT estado,cierre_sesion
+        FROM sesiones_vendedores
+        WHERE vendedor_id=u.id AND fecha=CURRENT_DATE
+        ORDER BY inicio_sesion DESC,created_at DESC,id DESC
+        LIMIT 1
+      ) se ON true
       LEFT JOIN programados p
         ON p.vendedor_id = u.id
       LEFT JOIN visitados v
@@ -276,7 +286,8 @@ router.get("/vendedores", async (req, res) => {
           : 0,
         ultimo_gps: r.ultimo_gps,
         llegada_actual: r.llegada_actual,
-        cliente_actual: r.cliente_actual
+        cliente_actual: r.cliente_actual,
+        ...estadoSeguimiento(r)
       };
     });
 
