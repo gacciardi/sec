@@ -1,8 +1,10 @@
+const agendaExcepcionalSEC=require('../services/sec-agenda-excepcional');
 const rotacionVisitaSEC=require('../services/clientes-rotacion');
 const express = require("express");
 const db = require("../config/database");
 
 const router = express.Router();
+router.use(agendaExcepcionalSEC.middleware(db));
 
 /*
 =================================
@@ -439,51 +441,44 @@ async function obtenerClientesAsignados(
         AND tvp.semana =
           (
             (
-              EXTRACT(
-                DAY FROM CURRENT_DATE
+              EXTRACT(DAY FROM public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,($1)::uuid,(tvp.ruta_trade_id)::uuid)
               )::int - 1
             ) / 7
           ) + 1
 
         AND (
           (
-            EXTRACT(
-              ISODOW FROM CURRENT_DATE
+            EXTRACT(ISODOW FROM public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,($1)::uuid,(tvp.ruta_trade_id)::uuid)
             ) = 1
             AND fr_trade.lunes = true
           )
 
           OR (
-            EXTRACT(
-              ISODOW FROM CURRENT_DATE
+            EXTRACT(ISODOW FROM public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,($1)::uuid,(tvp.ruta_trade_id)::uuid)
             ) = 2
             AND fr_trade.martes = true
           )
 
           OR (
-            EXTRACT(
-              ISODOW FROM CURRENT_DATE
+            EXTRACT(ISODOW FROM public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,($1)::uuid,(tvp.ruta_trade_id)::uuid)
             ) = 3
             AND fr_trade.miercoles = true
           )
 
           OR (
-            EXTRACT(
-              ISODOW FROM CURRENT_DATE
+            EXTRACT(ISODOW FROM public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,($1)::uuid,(tvp.ruta_trade_id)::uuid)
             ) = 4
             AND fr_trade.jueves = true
           )
 
           OR (
-            EXTRACT(
-              ISODOW FROM CURRENT_DATE
+            EXTRACT(ISODOW FROM public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,($1)::uuid,(tvp.ruta_trade_id)::uuid)
             ) = 5
             AND fr_trade.viernes = true
           )
 
           OR (
-            EXTRACT(
-              ISODOW FROM CURRENT_DATE
+            EXTRACT(ISODOW FROM public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,($1)::uuid,(tvp.ruta_trade_id)::uuid)
             ) = 6
             AND fr_trade.sabado = true
           )
@@ -582,7 +577,7 @@ async function obtenerClientesAsignados(
       ON fr.id = asig.frecuencia_id
 
     WHERE asig.activo = true
- AND ${rotacionVisitaSEC.sql('asig','CURRENT_DATE')}
+ AND ${rotacionVisitaSEC.sql('asig',"public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,($1)::uuid,(asig.ruta_id)::uuid)")}
       AND c.deleted_at IS NULL
       AND c.activo = true
 
@@ -613,8 +608,7 @@ async function obtenerClientesAsignados(
           AND c.semana_ejecucion =
             (
               (
-                EXTRACT(
-                  DAY FROM CURRENT_DATE
+                EXTRACT(DAY FROM public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,($1)::uuid,(asig.ruta_id)::uuid)
                 )::int - 1
               ) / 7
             ) + 1))
@@ -623,43 +617,37 @@ async function obtenerClientesAsignados(
 
       AND (
         (
-          EXTRACT(
-            ISODOW FROM CURRENT_DATE
+          EXTRACT(ISODOW FROM public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,($1)::uuid,(asig.ruta_id)::uuid)
           ) = 1
           AND fr.lunes = true
         )
 
         OR (
-          EXTRACT(
-            ISODOW FROM CURRENT_DATE
+          EXTRACT(ISODOW FROM public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,($1)::uuid,(asig.ruta_id)::uuid)
           ) = 2
           AND fr.martes = true
         )
 
         OR (
-          EXTRACT(
-            ISODOW FROM CURRENT_DATE
+          EXTRACT(ISODOW FROM public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,($1)::uuid,(asig.ruta_id)::uuid)
           ) = 3
           AND fr.miercoles = true
         )
 
         OR (
-          EXTRACT(
-            ISODOW FROM CURRENT_DATE
+          EXTRACT(ISODOW FROM public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,($1)::uuid,(asig.ruta_id)::uuid)
           ) = 4
           AND fr.jueves = true
         )
 
         OR (
-          EXTRACT(
-            ISODOW FROM CURRENT_DATE
+          EXTRACT(ISODOW FROM public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,($1)::uuid,(asig.ruta_id)::uuid)
           ) = 5
           AND fr.viernes = true
         )
 
         OR (
-          EXTRACT(
-            ISODOW FROM CURRENT_DATE
+          EXTRACT(ISODOW FROM public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,($1)::uuid,(asig.ruta_id)::uuid)
           ) = 6
           AND fr.sabado = true
         )

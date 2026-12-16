@@ -1,17 +1,19 @@
+const agendaExcepcionalSEC=require('../services/sec-agenda-excepcional');
 const rotacionVisitaSEC=require('../services/clientes-rotacion');
 ﻿const express = require("express");
 const db = require("../config/database");
 
 const router = express.Router();
+router.use(agendaExcepcionalSEC.middleware(db));
 
-const DIA_SQL = `
+const DIA_SQL = (fecha) => `
   (
-    (EXTRACT(ISODOW FROM CURRENT_DATE)=1 AND f.lunes=true)
-    OR (EXTRACT(ISODOW FROM CURRENT_DATE)=2 AND f.martes=true)
-    OR (EXTRACT(ISODOW FROM CURRENT_DATE)=3 AND f.miercoles=true)
-    OR (EXTRACT(ISODOW FROM CURRENT_DATE)=4 AND f.jueves=true)
-    OR (EXTRACT(ISODOW FROM CURRENT_DATE)=5 AND f.viernes=true)
-    OR (EXTRACT(ISODOW FROM CURRENT_DATE)=6 AND f.sabado=true)
+    (EXTRACT(ISODOW FROM ${fecha})=1 AND f.lunes=true)
+    OR (EXTRACT(ISODOW FROM ${fecha})=2 AND f.martes=true)
+    OR (EXTRACT(ISODOW FROM ${fecha})=3 AND f.miercoles=true)
+    OR (EXTRACT(ISODOW FROM ${fecha})=4 AND f.jueves=true)
+    OR (EXTRACT(ISODOW FROM ${fecha})=5 AND f.viernes=true)
+    OR (EXTRACT(ISODOW FROM ${fecha})=6 AND f.sabado=true)
   )
 `;
 
@@ -76,7 +78,7 @@ router.get("/vendedores", async (req, res) => {
         ) reemplazo ON true
 
         WHERE asig.activo = true
- AND ${rotacionVisitaSEC.sql('asig','CURRENT_DATE')}
+ AND ${rotacionVisitaSEC.sql('asig',"public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,(COALESCE(reemplazo.vendedor_reemplazo_id,r.vendedor_id,asig.vendedor_id))::uuid,(asig.ruta_id)::uuid)")}
           AND c.deleted_at IS NULL
           AND c.activo = true
           AND (
@@ -94,7 +96,7 @@ router.get("/vendedores", async (req, res) => {
               AND asig.vendedor_id IS NOT NULL
             )
           )
-          AND ${DIA_SQL}
+          AND ${DIA_SQL("public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,(COALESCE(reemplazo.vendedor_reemplazo_id,r.vendedor_id,asig.vendedor_id))::uuid,(asig.ruta_id)::uuid)")}
 
           /*
           Los clientes de Ejecución sólo cuentan
@@ -106,7 +108,7 @@ router.get("/vendedores", async (req, res) => {
               c.es_ejecucion = true
               AND (COALESCE((to_jsonb(c)->>'ejecucion_semanal')::boolean,false) OR c.semana_ejecucion = LEAST(
                   CEIL(
-                    EXTRACT(DAY FROM CURRENT_DATE) / 7.0
+                    EXTRACT(DAY FROM public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,(COALESCE(reemplazo.vendedor_reemplazo_id,r.vendedor_id,asig.vendedor_id))::uuid,(asig.ruta_id)::uuid)) / 7.0
                   )::int,
                   5
                 ))
@@ -161,11 +163,11 @@ router.get("/vendedores", async (req, res) => {
           AND tvp.semana =
               LEAST(
                 CEIL(
-                  EXTRACT(DAY FROM CURRENT_DATE) / 7.0
+                  EXTRACT(DAY FROM public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,(tvp.trade_id)::uuid,(tvp.ruta_trade_id)::uuid)) / 7.0
                 )::int,
                 5
               )
-          AND ${DIA_SQL}
+          AND ${DIA_SQL("public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,(tvp.trade_id)::uuid,(tvp.ruta_trade_id)::uuid)")}
 
           /*
           Si el Trade hoy está cubriendo una
@@ -349,7 +351,7 @@ router.get("/alertas-operativas", async (req, res) => {
         ) reemplazo ON true
 
         WHERE asig.activo = true
- AND ${rotacionVisitaSEC.sql('asig','CURRENT_DATE')}
+ AND ${rotacionVisitaSEC.sql('asig',"public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,(COALESCE(reemplazo.vendedor_reemplazo_id,r.vendedor_id,asig.vendedor_id))::uuid,(asig.ruta_id)::uuid)")}
           AND c.deleted_at IS NULL
           AND c.activo = true
           AND (
@@ -367,7 +369,7 @@ router.get("/alertas-operativas", async (req, res) => {
               AND asig.vendedor_id IS NOT NULL
             )
           )
-          AND ${DIA_SQL}
+          AND ${DIA_SQL("public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,(COALESCE(reemplazo.vendedor_reemplazo_id,r.vendedor_id,asig.vendedor_id))::uuid,(asig.ruta_id)::uuid)")}
 
           /*
           Los clientes de Ejecución sólo cuentan
@@ -379,7 +381,7 @@ router.get("/alertas-operativas", async (req, res) => {
               c.es_ejecucion = true
               AND (COALESCE((to_jsonb(c)->>'ejecucion_semanal')::boolean,false) OR c.semana_ejecucion = LEAST(
                   CEIL(
-                    EXTRACT(DAY FROM CURRENT_DATE) / 7.0
+                    EXTRACT(DAY FROM public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,(COALESCE(reemplazo.vendedor_reemplazo_id,r.vendedor_id,asig.vendedor_id))::uuid,(asig.ruta_id)::uuid)) / 7.0
                   )::int,
                   5
                 ))
@@ -434,11 +436,11 @@ router.get("/alertas-operativas", async (req, res) => {
           AND tvp.semana =
               LEAST(
                 CEIL(
-                  EXTRACT(DAY FROM CURRENT_DATE) / 7.0
+                  EXTRACT(DAY FROM public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,(tvp.trade_id)::uuid,(tvp.ruta_trade_id)::uuid)) / 7.0
                 )::int,
                 5
               )
-          AND ${DIA_SQL}
+          AND ${DIA_SQL("public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,(tvp.trade_id)::uuid,(tvp.ruta_trade_id)::uuid)")}
 
           /*
           Si el Trade hoy está cubriendo una
@@ -726,7 +728,7 @@ router.get("/vendedores/:id", async (req, res) => {
         ) reemplazo ON true
 
         WHERE asig.activo = true
- AND ${rotacionVisitaSEC.sql('asig','CURRENT_DATE')}
+ AND ${rotacionVisitaSEC.sql('asig',"public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,(COALESCE(reemplazo.vendedor_reemplazo_id,r.vendedor_id,asig.vendedor_id))::uuid,(asig.ruta_id)::uuid)")}
           AND c.deleted_at IS NULL
           AND c.activo = true
 
@@ -746,7 +748,7 @@ router.get("/vendedores/:id", async (req, res) => {
             )
           )
 
-          AND ${DIA_SQL}
+          AND ${DIA_SQL("public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,(COALESCE(reemplazo.vendedor_reemplazo_id,r.vendedor_id,asig.vendedor_id))::uuid,(asig.ruta_id)::uuid)")}
 
           /*
           =================================
@@ -767,8 +769,7 @@ router.get("/vendedores/:id", async (req, res) => {
               c.es_ejecucion = true
               AND (COALESCE((to_jsonb(c)->>'ejecucion_semanal')::boolean,false) OR c.semana_ejecucion = LEAST(
                   CEIL(
-                    EXTRACT(
-                      DAY FROM CURRENT_DATE
+                    EXTRACT(DAY FROM public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,(COALESCE(reemplazo.vendedor_reemplazo_id,r.vendedor_id,asig.vendedor_id))::uuid,(asig.ruta_id)::uuid)
                     ) / 7.0
                   )::int,
                   5
@@ -882,14 +883,13 @@ router.get("/vendedores/:id", async (req, res) => {
           AND tvp.semana =
               LEAST(
                 CEIL(
-                  EXTRACT(
-                    DAY FROM CURRENT_DATE
+                  EXTRACT(DAY FROM public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,(tvp.trade_id)::uuid,(tvp.ruta_trade_id)::uuid)
                   ) / 7.0
                 )::int,
                 5
               )
 
-          AND ${DIA_SQL}
+          AND ${DIA_SQL("public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,(tvp.trade_id)::uuid,(tvp.ruta_trade_id)::uuid)")}
 
           /*
           Si el Trade hoy está cubriendo una

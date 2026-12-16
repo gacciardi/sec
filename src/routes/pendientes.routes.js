@@ -1,7 +1,9 @@
+const agendaExcepcionalSEC=require('../services/sec-agenda-excepcional');
 const express = require("express");
 const db = require("../config/database");
 
 const router = express.Router();
+router.use(agendaExcepcionalSEC.middleware(db));
 
 router.get("/hoy", async (req, res) => {
   try {
@@ -26,12 +28,12 @@ router.get("/hoy", async (req, res) => {
         WHERE fecha = CURRENT_DATE
       )
       AND (
-        (EXTRACT(ISODOW FROM CURRENT_DATE)=1 AND fr.lunes=true)
-        OR (EXTRACT(ISODOW FROM CURRENT_DATE)=2 AND fr.martes=true)
-        OR (EXTRACT(ISODOW FROM CURRENT_DATE)=3 AND fr.miercoles=true)
-        OR (EXTRACT(ISODOW FROM CURRENT_DATE)=4 AND fr.jueves=true)
-        OR (EXTRACT(ISODOW FROM CURRENT_DATE)=5 AND fr.viernes=true)
-        OR (EXTRACT(ISODOW FROM CURRENT_DATE)=6 AND fr.sabado=true)
+        (EXTRACT(ISODOW FROM public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,(COALESCE((SELECT rr.vendedor_reemplazo_id FROM public.reemplazos_ruta rr WHERE rr.ruta_id=c.ruta_id AND rr.activo AND CURRENT_DATE BETWEEN rr.fecha_desde AND rr.fecha_hasta ORDER BY rr.created_at DESC LIMIT 1),(SELECT rv.vendedor_id FROM public.rutas rv WHERE rv.id=c.ruta_id),c.vendedor_id))::uuid,(c.ruta_id)::uuid))=1 AND fr.lunes=true)
+        OR (EXTRACT(ISODOW FROM public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,(COALESCE((SELECT rr.vendedor_reemplazo_id FROM public.reemplazos_ruta rr WHERE rr.ruta_id=c.ruta_id AND rr.activo AND CURRENT_DATE BETWEEN rr.fecha_desde AND rr.fecha_hasta ORDER BY rr.created_at DESC LIMIT 1),(SELECT rv.vendedor_id FROM public.rutas rv WHERE rv.id=c.ruta_id),c.vendedor_id))::uuid,(c.ruta_id)::uuid))=2 AND fr.martes=true)
+        OR (EXTRACT(ISODOW FROM public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,(COALESCE((SELECT rr.vendedor_reemplazo_id FROM public.reemplazos_ruta rr WHERE rr.ruta_id=c.ruta_id AND rr.activo AND CURRENT_DATE BETWEEN rr.fecha_desde AND rr.fecha_hasta ORDER BY rr.created_at DESC LIMIT 1),(SELECT rv.vendedor_id FROM public.rutas rv WHERE rv.id=c.ruta_id),c.vendedor_id))::uuid,(c.ruta_id)::uuid))=3 AND fr.miercoles=true)
+        OR (EXTRACT(ISODOW FROM public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,(COALESCE((SELECT rr.vendedor_reemplazo_id FROM public.reemplazos_ruta rr WHERE rr.ruta_id=c.ruta_id AND rr.activo AND CURRENT_DATE BETWEEN rr.fecha_desde AND rr.fecha_hasta ORDER BY rr.created_at DESC LIMIT 1),(SELECT rv.vendedor_id FROM public.rutas rv WHERE rv.id=c.ruta_id),c.vendedor_id))::uuid,(c.ruta_id)::uuid))=4 AND fr.jueves=true)
+        OR (EXTRACT(ISODOW FROM public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,(COALESCE((SELECT rr.vendedor_reemplazo_id FROM public.reemplazos_ruta rr WHERE rr.ruta_id=c.ruta_id AND rr.activo AND CURRENT_DATE BETWEEN rr.fecha_desde AND rr.fecha_hasta ORDER BY rr.created_at DESC LIMIT 1),(SELECT rv.vendedor_id FROM public.rutas rv WHERE rv.id=c.ruta_id),c.vendedor_id))::uuid,(c.ruta_id)::uuid))=5 AND fr.viernes=true)
+        OR (EXTRACT(ISODOW FROM public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,(COALESCE((SELECT rr.vendedor_reemplazo_id FROM public.reemplazos_ruta rr WHERE rr.ruta_id=c.ruta_id AND rr.activo AND CURRENT_DATE BETWEEN rr.fecha_desde AND rr.fecha_hasta ORDER BY rr.created_at DESC LIMIT 1),(SELECT rv.vendedor_id FROM public.rutas rv WHERE rv.id=c.ruta_id),c.vendedor_id))::uuid,(c.ruta_id)::uuid))=6 AND fr.sabado=true)
       )
       ORDER BY c.nombre
     `);

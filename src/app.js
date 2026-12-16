@@ -123,6 +123,7 @@ app.use("/reemplazos-ruta", reemplazosRutaRoutes);
 app.use("/fotos", fotosRoutes);
 app.use("/diagnostico-rutas", diagnosticoRutasRoutes);
 app.use(require("./routes/distribucion-seguimiento-cliente")(db).publicRouter);
+app.use("/distribucion", require("./routes/sec-agenda-excepcional")(db, distribucionSEC.actorSEC));
 app.use("/distribucion", distribucionSEC);
 const PORT = process.env.PORT || 7890;
 
