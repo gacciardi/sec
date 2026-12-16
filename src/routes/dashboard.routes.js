@@ -1,7 +1,7 @@
 const agendaExcepcionalSEC=require('../services/sec-agenda-excepcional');
 const rotacionVisitaSEC=require('../services/clientes-rotacion');
 ﻿const express = require("express");
-const db = require("../config/database");
+const db = agendaExcepcionalSEC.optimizar(require("../config/database"));
 
 const router = express.Router();
 router.use(agendaExcepcionalSEC.middleware(db));
@@ -78,7 +78,7 @@ router.get("/vendedores", async (req, res) => {
         ) reemplazo ON true
 
         WHERE asig.activo = true
- AND ${rotacionVisitaSEC.sql('asig',"(CASE WHEN EXISTS(SELECT 1 FROM public.sec_agenda_excepciones sec_ex WHERE sec_ex.empresa_id=public.sec_empresa_datos_actual() AND sec_ex.fecha_operativa=((CURRENT_DATE)::date)::date AND sec_ex.activo) THEN public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,(COALESCE(reemplazo.vendedor_reemplazo_id,r.vendedor_id,asig.vendedor_id))::uuid,(asig.ruta_id)::uuid) ELSE ((CURRENT_DATE)::date)::date END)")}
+ AND ${rotacionVisitaSEC.sql('asig',"public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,(COALESCE(reemplazo.vendedor_reemplazo_id,r.vendedor_id,asig.vendedor_id))::uuid,(asig.ruta_id)::uuid)")}
           AND c.deleted_at IS NULL
           AND c.activo = true
           AND (
@@ -96,7 +96,7 @@ router.get("/vendedores", async (req, res) => {
               AND asig.vendedor_id IS NOT NULL
             )
           )
-          AND ${DIA_SQL("(CASE WHEN EXISTS(SELECT 1 FROM public.sec_agenda_excepciones sec_ex WHERE sec_ex.empresa_id=public.sec_empresa_datos_actual() AND sec_ex.fecha_operativa=((CURRENT_DATE)::date)::date AND sec_ex.activo) THEN public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,(COALESCE(reemplazo.vendedor_reemplazo_id,r.vendedor_id,asig.vendedor_id))::uuid,(asig.ruta_id)::uuid) ELSE ((CURRENT_DATE)::date)::date END)")}
+          AND ${DIA_SQL("public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,(COALESCE(reemplazo.vendedor_reemplazo_id,r.vendedor_id,asig.vendedor_id))::uuid,(asig.ruta_id)::uuid)")}
 
           /*
           Los clientes de Ejecución sólo cuentan
@@ -108,7 +108,7 @@ router.get("/vendedores", async (req, res) => {
               c.es_ejecucion = true
               AND (COALESCE((to_jsonb(c)->>'ejecucion_semanal')::boolean,false) OR c.semana_ejecucion = LEAST(
                   CEIL(
-                    EXTRACT(DAY FROM (CASE WHEN EXISTS(SELECT 1 FROM public.sec_agenda_excepciones sec_ex WHERE sec_ex.empresa_id=public.sec_empresa_datos_actual() AND sec_ex.fecha_operativa=((CURRENT_DATE)::date)::date AND sec_ex.activo) THEN public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,(COALESCE(reemplazo.vendedor_reemplazo_id,r.vendedor_id,asig.vendedor_id))::uuid,(asig.ruta_id)::uuid) ELSE ((CURRENT_DATE)::date)::date END)) / 7.0
+                    EXTRACT(DAY FROM public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,(COALESCE(reemplazo.vendedor_reemplazo_id,r.vendedor_id,asig.vendedor_id))::uuid,(asig.ruta_id)::uuid)) / 7.0
                   )::int,
                   5
                 ))
@@ -163,11 +163,11 @@ router.get("/vendedores", async (req, res) => {
           AND tvp.semana =
               LEAST(
                 CEIL(
-                  EXTRACT(DAY FROM (CASE WHEN EXISTS(SELECT 1 FROM public.sec_agenda_excepciones sec_ex WHERE sec_ex.empresa_id=public.sec_empresa_datos_actual() AND sec_ex.fecha_operativa=((CURRENT_DATE)::date)::date AND sec_ex.activo) THEN public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,(tvp.trade_id)::uuid,(tvp.ruta_trade_id)::uuid) ELSE ((CURRENT_DATE)::date)::date END)) / 7.0
+                  EXTRACT(DAY FROM public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,(tvp.trade_id)::uuid,(tvp.ruta_trade_id)::uuid)) / 7.0
                 )::int,
                 5
               )
-          AND ${DIA_SQL("(CASE WHEN EXISTS(SELECT 1 FROM public.sec_agenda_excepciones sec_ex WHERE sec_ex.empresa_id=public.sec_empresa_datos_actual() AND sec_ex.fecha_operativa=((CURRENT_DATE)::date)::date AND sec_ex.activo) THEN public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,(tvp.trade_id)::uuid,(tvp.ruta_trade_id)::uuid) ELSE ((CURRENT_DATE)::date)::date END)")}
+          AND ${DIA_SQL("public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,(tvp.trade_id)::uuid,(tvp.ruta_trade_id)::uuid)")}
 
           /*
           Si el Trade hoy está cubriendo una
@@ -351,7 +351,7 @@ router.get("/alertas-operativas", async (req, res) => {
         ) reemplazo ON true
 
         WHERE asig.activo = true
- AND ${rotacionVisitaSEC.sql('asig',"(CASE WHEN EXISTS(SELECT 1 FROM public.sec_agenda_excepciones sec_ex WHERE sec_ex.empresa_id=public.sec_empresa_datos_actual() AND sec_ex.fecha_operativa=((CURRENT_DATE)::date)::date AND sec_ex.activo) THEN public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,(COALESCE(reemplazo.vendedor_reemplazo_id,r.vendedor_id,asig.vendedor_id))::uuid,(asig.ruta_id)::uuid) ELSE ((CURRENT_DATE)::date)::date END)")}
+ AND ${rotacionVisitaSEC.sql('asig',"public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,(COALESCE(reemplazo.vendedor_reemplazo_id,r.vendedor_id,asig.vendedor_id))::uuid,(asig.ruta_id)::uuid)")}
           AND c.deleted_at IS NULL
           AND c.activo = true
           AND (
@@ -369,7 +369,7 @@ router.get("/alertas-operativas", async (req, res) => {
               AND asig.vendedor_id IS NOT NULL
             )
           )
-          AND ${DIA_SQL("(CASE WHEN EXISTS(SELECT 1 FROM public.sec_agenda_excepciones sec_ex WHERE sec_ex.empresa_id=public.sec_empresa_datos_actual() AND sec_ex.fecha_operativa=((CURRENT_DATE)::date)::date AND sec_ex.activo) THEN public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,(COALESCE(reemplazo.vendedor_reemplazo_id,r.vendedor_id,asig.vendedor_id))::uuid,(asig.ruta_id)::uuid) ELSE ((CURRENT_DATE)::date)::date END)")}
+          AND ${DIA_SQL("public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,(COALESCE(reemplazo.vendedor_reemplazo_id,r.vendedor_id,asig.vendedor_id))::uuid,(asig.ruta_id)::uuid)")}
 
           /*
           Los clientes de Ejecución sólo cuentan
@@ -381,7 +381,7 @@ router.get("/alertas-operativas", async (req, res) => {
               c.es_ejecucion = true
               AND (COALESCE((to_jsonb(c)->>'ejecucion_semanal')::boolean,false) OR c.semana_ejecucion = LEAST(
                   CEIL(
-                    EXTRACT(DAY FROM (CASE WHEN EXISTS(SELECT 1 FROM public.sec_agenda_excepciones sec_ex WHERE sec_ex.empresa_id=public.sec_empresa_datos_actual() AND sec_ex.fecha_operativa=((CURRENT_DATE)::date)::date AND sec_ex.activo) THEN public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,(COALESCE(reemplazo.vendedor_reemplazo_id,r.vendedor_id,asig.vendedor_id))::uuid,(asig.ruta_id)::uuid) ELSE ((CURRENT_DATE)::date)::date END)) / 7.0
+                    EXTRACT(DAY FROM public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,(COALESCE(reemplazo.vendedor_reemplazo_id,r.vendedor_id,asig.vendedor_id))::uuid,(asig.ruta_id)::uuid)) / 7.0
                   )::int,
                   5
                 ))
@@ -436,11 +436,11 @@ router.get("/alertas-operativas", async (req, res) => {
           AND tvp.semana =
               LEAST(
                 CEIL(
-                  EXTRACT(DAY FROM (CASE WHEN EXISTS(SELECT 1 FROM public.sec_agenda_excepciones sec_ex WHERE sec_ex.empresa_id=public.sec_empresa_datos_actual() AND sec_ex.fecha_operativa=((CURRENT_DATE)::date)::date AND sec_ex.activo) THEN public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,(tvp.trade_id)::uuid,(tvp.ruta_trade_id)::uuid) ELSE ((CURRENT_DATE)::date)::date END)) / 7.0
+                  EXTRACT(DAY FROM public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,(tvp.trade_id)::uuid,(tvp.ruta_trade_id)::uuid)) / 7.0
                 )::int,
                 5
               )
-          AND ${DIA_SQL("(CASE WHEN EXISTS(SELECT 1 FROM public.sec_agenda_excepciones sec_ex WHERE sec_ex.empresa_id=public.sec_empresa_datos_actual() AND sec_ex.fecha_operativa=((CURRENT_DATE)::date)::date AND sec_ex.activo) THEN public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,(tvp.trade_id)::uuid,(tvp.ruta_trade_id)::uuid) ELSE ((CURRENT_DATE)::date)::date END)")}
+          AND ${DIA_SQL("public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,(tvp.trade_id)::uuid,(tvp.ruta_trade_id)::uuid)")}
 
           /*
           Si el Trade hoy está cubriendo una
@@ -728,7 +728,7 @@ router.get("/vendedores/:id", async (req, res) => {
         ) reemplazo ON true
 
         WHERE asig.activo = true
- AND ${rotacionVisitaSEC.sql('asig',"(CASE WHEN EXISTS(SELECT 1 FROM public.sec_agenda_excepciones sec_ex WHERE sec_ex.empresa_id=public.sec_empresa_datos_actual() AND sec_ex.fecha_operativa=((CURRENT_DATE)::date)::date AND sec_ex.activo) THEN public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,(COALESCE(reemplazo.vendedor_reemplazo_id,r.vendedor_id,asig.vendedor_id))::uuid,(asig.ruta_id)::uuid) ELSE ((CURRENT_DATE)::date)::date END)")}
+ AND ${rotacionVisitaSEC.sql('asig',"public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,(COALESCE(reemplazo.vendedor_reemplazo_id,r.vendedor_id,asig.vendedor_id))::uuid,(asig.ruta_id)::uuid)")}
           AND c.deleted_at IS NULL
           AND c.activo = true
 
@@ -748,7 +748,7 @@ router.get("/vendedores/:id", async (req, res) => {
             )
           )
 
-          AND ${DIA_SQL("(CASE WHEN EXISTS(SELECT 1 FROM public.sec_agenda_excepciones sec_ex WHERE sec_ex.empresa_id=public.sec_empresa_datos_actual() AND sec_ex.fecha_operativa=((CURRENT_DATE)::date)::date AND sec_ex.activo) THEN public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,(COALESCE(reemplazo.vendedor_reemplazo_id,r.vendedor_id,asig.vendedor_id))::uuid,(asig.ruta_id)::uuid) ELSE ((CURRENT_DATE)::date)::date END)")}
+          AND ${DIA_SQL("public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,(COALESCE(reemplazo.vendedor_reemplazo_id,r.vendedor_id,asig.vendedor_id))::uuid,(asig.ruta_id)::uuid)")}
 
           /*
           =================================
@@ -769,7 +769,7 @@ router.get("/vendedores/:id", async (req, res) => {
               c.es_ejecucion = true
               AND (COALESCE((to_jsonb(c)->>'ejecucion_semanal')::boolean,false) OR c.semana_ejecucion = LEAST(
                   CEIL(
-                    EXTRACT(DAY FROM (CASE WHEN EXISTS(SELECT 1 FROM public.sec_agenda_excepciones sec_ex WHERE sec_ex.empresa_id=public.sec_empresa_datos_actual() AND sec_ex.fecha_operativa=((CURRENT_DATE)::date)::date AND sec_ex.activo) THEN public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,(COALESCE(reemplazo.vendedor_reemplazo_id,r.vendedor_id,asig.vendedor_id))::uuid,(asig.ruta_id)::uuid) ELSE ((CURRENT_DATE)::date)::date END)
+                    EXTRACT(DAY FROM public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,(COALESCE(reemplazo.vendedor_reemplazo_id,r.vendedor_id,asig.vendedor_id))::uuid,(asig.ruta_id)::uuid)
                     ) / 7.0
                   )::int,
                   5
@@ -883,13 +883,13 @@ router.get("/vendedores/:id", async (req, res) => {
           AND tvp.semana =
               LEAST(
                 CEIL(
-                  EXTRACT(DAY FROM (CASE WHEN EXISTS(SELECT 1 FROM public.sec_agenda_excepciones sec_ex WHERE sec_ex.empresa_id=public.sec_empresa_datos_actual() AND sec_ex.fecha_operativa=((CURRENT_DATE)::date)::date AND sec_ex.activo) THEN public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,(tvp.trade_id)::uuid,(tvp.ruta_trade_id)::uuid) ELSE ((CURRENT_DATE)::date)::date END)
+                  EXTRACT(DAY FROM public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,(tvp.trade_id)::uuid,(tvp.ruta_trade_id)::uuid)
                   ) / 7.0
                 )::int,
                 5
               )
 
-          AND ${DIA_SQL("(CASE WHEN EXISTS(SELECT 1 FROM public.sec_agenda_excepciones sec_ex WHERE sec_ex.empresa_id=public.sec_empresa_datos_actual() AND sec_ex.fecha_operativa=((CURRENT_DATE)::date)::date AND sec_ex.activo) THEN public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,(tvp.trade_id)::uuid,(tvp.ruta_trade_id)::uuid) ELSE ((CURRENT_DATE)::date)::date END)")}
+          AND ${DIA_SQL("public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,(tvp.trade_id)::uuid,(tvp.ruta_trade_id)::uuid)")}
 
           /*
           Si el Trade hoy está cubriendo una

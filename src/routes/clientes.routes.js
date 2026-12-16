@@ -1,7 +1,7 @@
 const agendaExcepcionalSEC=require('../services/sec-agenda-excepcional');
 const rotacionVisitaSEC=require('../services/clientes-rotacion');
 ﻿const express = require("express");
-const db = require("../config/database");
+const db = agendaExcepcionalSEC.optimizar(require("../config/database"));
 const ExcelJS = require("exceljs");
 
 const router = express.Router();
@@ -810,31 +810,31 @@ router.get(
                 AND tvp.activo = true
                 AND tvp.semana =
                   (
-                    ((EXTRACT(DAY FROM (CASE WHEN EXISTS(SELECT 1 FROM public.sec_agenda_excepciones sec_ex WHERE sec_ex.empresa_id=public.sec_empresa_datos_actual() AND sec_ex.fecha_operativa=((p.fecha_consulta)::date)::date AND sec_ex.activo) THEN public.sec_fecha_agenda_comercial((p.fecha_consulta)::date,($3)::uuid,(tvp.ruta_trade_id)::uuid) ELSE ((p.fecha_consulta)::date)::date END))::int - 1) / 7) + 1
+                    ((EXTRACT(DAY FROM public.sec_fecha_agenda_comercial((p.fecha_consulta)::date,($3)::uuid,(tvp.ruta_trade_id)::uuid))::int - 1) / 7) + 1
                   )
                 AND (
                   (
-                    EXTRACT(ISODOW FROM (CASE WHEN EXISTS(SELECT 1 FROM public.sec_agenda_excepciones sec_ex WHERE sec_ex.empresa_id=public.sec_empresa_datos_actual() AND sec_ex.fecha_operativa=((p.fecha_consulta)::date)::date AND sec_ex.activo) THEN public.sec_fecha_agenda_comercial((p.fecha_consulta)::date,($3)::uuid,(tvp.ruta_trade_id)::uuid) ELSE ((p.fecha_consulta)::date)::date END)) = 1
+                    EXTRACT(ISODOW FROM public.sec_fecha_agenda_comercial((p.fecha_consulta)::date,($3)::uuid,(tvp.ruta_trade_id)::uuid)) = 1
                     AND fr_trade.lunes = true
                   )
                   OR (
-                    EXTRACT(ISODOW FROM (CASE WHEN EXISTS(SELECT 1 FROM public.sec_agenda_excepciones sec_ex WHERE sec_ex.empresa_id=public.sec_empresa_datos_actual() AND sec_ex.fecha_operativa=((p.fecha_consulta)::date)::date AND sec_ex.activo) THEN public.sec_fecha_agenda_comercial((p.fecha_consulta)::date,($3)::uuid,(tvp.ruta_trade_id)::uuid) ELSE ((p.fecha_consulta)::date)::date END)) = 2
+                    EXTRACT(ISODOW FROM public.sec_fecha_agenda_comercial((p.fecha_consulta)::date,($3)::uuid,(tvp.ruta_trade_id)::uuid)) = 2
                     AND fr_trade.martes = true
                   )
                   OR (
-                    EXTRACT(ISODOW FROM (CASE WHEN EXISTS(SELECT 1 FROM public.sec_agenda_excepciones sec_ex WHERE sec_ex.empresa_id=public.sec_empresa_datos_actual() AND sec_ex.fecha_operativa=((p.fecha_consulta)::date)::date AND sec_ex.activo) THEN public.sec_fecha_agenda_comercial((p.fecha_consulta)::date,($3)::uuid,(tvp.ruta_trade_id)::uuid) ELSE ((p.fecha_consulta)::date)::date END)) = 3
+                    EXTRACT(ISODOW FROM public.sec_fecha_agenda_comercial((p.fecha_consulta)::date,($3)::uuid,(tvp.ruta_trade_id)::uuid)) = 3
                     AND fr_trade.miercoles = true
                   )
                   OR (
-                    EXTRACT(ISODOW FROM (CASE WHEN EXISTS(SELECT 1 FROM public.sec_agenda_excepciones sec_ex WHERE sec_ex.empresa_id=public.sec_empresa_datos_actual() AND sec_ex.fecha_operativa=((p.fecha_consulta)::date)::date AND sec_ex.activo) THEN public.sec_fecha_agenda_comercial((p.fecha_consulta)::date,($3)::uuid,(tvp.ruta_trade_id)::uuid) ELSE ((p.fecha_consulta)::date)::date END)) = 4
+                    EXTRACT(ISODOW FROM public.sec_fecha_agenda_comercial((p.fecha_consulta)::date,($3)::uuid,(tvp.ruta_trade_id)::uuid)) = 4
                     AND fr_trade.jueves = true
                   )
                   OR (
-                    EXTRACT(ISODOW FROM (CASE WHEN EXISTS(SELECT 1 FROM public.sec_agenda_excepciones sec_ex WHERE sec_ex.empresa_id=public.sec_empresa_datos_actual() AND sec_ex.fecha_operativa=((p.fecha_consulta)::date)::date AND sec_ex.activo) THEN public.sec_fecha_agenda_comercial((p.fecha_consulta)::date,($3)::uuid,(tvp.ruta_trade_id)::uuid) ELSE ((p.fecha_consulta)::date)::date END)) = 5
+                    EXTRACT(ISODOW FROM public.sec_fecha_agenda_comercial((p.fecha_consulta)::date,($3)::uuid,(tvp.ruta_trade_id)::uuid)) = 5
                     AND fr_trade.viernes = true
                   )
                   OR (
-                    EXTRACT(ISODOW FROM (CASE WHEN EXISTS(SELECT 1 FROM public.sec_agenda_excepciones sec_ex WHERE sec_ex.empresa_id=public.sec_empresa_datos_actual() AND sec_ex.fecha_operativa=((p.fecha_consulta)::date)::date AND sec_ex.activo) THEN public.sec_fecha_agenda_comercial((p.fecha_consulta)::date,($3)::uuid,(tvp.ruta_trade_id)::uuid) ELSE ((p.fecha_consulta)::date)::date END)) = 6
+                    EXTRACT(ISODOW FROM public.sec_fecha_agenda_comercial((p.fecha_consulta)::date,($3)::uuid,(tvp.ruta_trade_id)::uuid)) = 6
                     AND fr_trade.sabado = true
                   )
                 )
@@ -1138,7 +1138,7 @@ router.get(
               AND c.activo = true
 
               AND asig.activo = true
- AND ${rotacionVisitaSEC.sql('asig',"(CASE WHEN EXISTS(SELECT 1 FROM public.sec_agenda_excepciones sec_ex WHERE sec_ex.empresa_id=public.sec_empresa_datos_actual() AND sec_ex.fecha_operativa=((p.fecha_consulta)::date)::date AND sec_ex.activo) THEN public.sec_fecha_agenda_comercial((p.fecha_consulta)::date,($3)::uuid,(asig.ruta_id)::uuid) ELSE ((p.fecha_consulta)::date)::date END)")}
+ AND ${rotacionVisitaSEC.sql('asig',"public.sec_fecha_agenda_comercial((p.fecha_consulta)::date,($3)::uuid,(asig.ruta_id)::uuid)")}
 
               AND asig.ruta_id = $1
 
@@ -1148,7 +1148,7 @@ router.get(
                 OR (
                   c.es_ejecucion = true
                   AND (COALESCE((to_jsonb(c)->>'ejecucion_semanal')::boolean,false) OR c.semana_ejecucion = (
-                      ((EXTRACT(DAY FROM (CASE WHEN EXISTS(SELECT 1 FROM public.sec_agenda_excepciones sec_ex WHERE sec_ex.empresa_id=public.sec_empresa_datos_actual() AND sec_ex.fecha_operativa=((p.fecha_consulta)::date)::date AND sec_ex.activo) THEN public.sec_fecha_agenda_comercial((p.fecha_consulta)::date,($3)::uuid,(asig.ruta_id)::uuid) ELSE ((p.fecha_consulta)::date)::date END))::int - 1) / 7) + 1
+                      ((EXTRACT(DAY FROM public.sec_fecha_agenda_comercial((p.fecha_consulta)::date,($3)::uuid,(asig.ruta_id)::uuid))::int - 1) / 7) + 1
                     ))
                 )
               )
@@ -1156,7 +1156,7 @@ router.get(
               AND (
 
                 (
-                  EXTRACT(ISODOW FROM (CASE WHEN EXISTS(SELECT 1 FROM public.sec_agenda_excepciones sec_ex WHERE sec_ex.empresa_id=public.sec_empresa_datos_actual() AND sec_ex.fecha_operativa=((p.fecha_consulta)::date)::date AND sec_ex.activo) THEN public.sec_fecha_agenda_comercial((p.fecha_consulta)::date,($3)::uuid,(asig.ruta_id)::uuid) ELSE ((p.fecha_consulta)::date)::date END)
+                  EXTRACT(ISODOW FROM public.sec_fecha_agenda_comercial((p.fecha_consulta)::date,($3)::uuid,(asig.ruta_id)::uuid)
                   ) = 1
 
                   AND fr.lunes = true
@@ -1165,7 +1165,7 @@ router.get(
                 OR
 
                 (
-                  EXTRACT(ISODOW FROM (CASE WHEN EXISTS(SELECT 1 FROM public.sec_agenda_excepciones sec_ex WHERE sec_ex.empresa_id=public.sec_empresa_datos_actual() AND sec_ex.fecha_operativa=((p.fecha_consulta)::date)::date AND sec_ex.activo) THEN public.sec_fecha_agenda_comercial((p.fecha_consulta)::date,($3)::uuid,(asig.ruta_id)::uuid) ELSE ((p.fecha_consulta)::date)::date END)
+                  EXTRACT(ISODOW FROM public.sec_fecha_agenda_comercial((p.fecha_consulta)::date,($3)::uuid,(asig.ruta_id)::uuid)
                   ) = 2
 
                   AND fr.martes = true
@@ -1174,7 +1174,7 @@ router.get(
                 OR
 
                 (
-                  EXTRACT(ISODOW FROM (CASE WHEN EXISTS(SELECT 1 FROM public.sec_agenda_excepciones sec_ex WHERE sec_ex.empresa_id=public.sec_empresa_datos_actual() AND sec_ex.fecha_operativa=((p.fecha_consulta)::date)::date AND sec_ex.activo) THEN public.sec_fecha_agenda_comercial((p.fecha_consulta)::date,($3)::uuid,(asig.ruta_id)::uuid) ELSE ((p.fecha_consulta)::date)::date END)
+                  EXTRACT(ISODOW FROM public.sec_fecha_agenda_comercial((p.fecha_consulta)::date,($3)::uuid,(asig.ruta_id)::uuid)
                   ) = 3
 
                   AND fr.miercoles = true
@@ -1183,7 +1183,7 @@ router.get(
                 OR
 
                 (
-                  EXTRACT(ISODOW FROM (CASE WHEN EXISTS(SELECT 1 FROM public.sec_agenda_excepciones sec_ex WHERE sec_ex.empresa_id=public.sec_empresa_datos_actual() AND sec_ex.fecha_operativa=((p.fecha_consulta)::date)::date AND sec_ex.activo) THEN public.sec_fecha_agenda_comercial((p.fecha_consulta)::date,($3)::uuid,(asig.ruta_id)::uuid) ELSE ((p.fecha_consulta)::date)::date END)
+                  EXTRACT(ISODOW FROM public.sec_fecha_agenda_comercial((p.fecha_consulta)::date,($3)::uuid,(asig.ruta_id)::uuid)
                   ) = 4
 
                   AND fr.jueves = true
@@ -1192,7 +1192,7 @@ router.get(
                 OR
 
                 (
-                  EXTRACT(ISODOW FROM (CASE WHEN EXISTS(SELECT 1 FROM public.sec_agenda_excepciones sec_ex WHERE sec_ex.empresa_id=public.sec_empresa_datos_actual() AND sec_ex.fecha_operativa=((p.fecha_consulta)::date)::date AND sec_ex.activo) THEN public.sec_fecha_agenda_comercial((p.fecha_consulta)::date,($3)::uuid,(asig.ruta_id)::uuid) ELSE ((p.fecha_consulta)::date)::date END)
+                  EXTRACT(ISODOW FROM public.sec_fecha_agenda_comercial((p.fecha_consulta)::date,($3)::uuid,(asig.ruta_id)::uuid)
                   ) = 5
 
                   AND fr.viernes = true
@@ -1201,7 +1201,7 @@ router.get(
                 OR
 
                 (
-                  EXTRACT(ISODOW FROM (CASE WHEN EXISTS(SELECT 1 FROM public.sec_agenda_excepciones sec_ex WHERE sec_ex.empresa_id=public.sec_empresa_datos_actual() AND sec_ex.fecha_operativa=((p.fecha_consulta)::date)::date AND sec_ex.activo) THEN public.sec_fecha_agenda_comercial((p.fecha_consulta)::date,($3)::uuid,(asig.ruta_id)::uuid) ELSE ((p.fecha_consulta)::date)::date END)
+                  EXTRACT(ISODOW FROM public.sec_fecha_agenda_comercial((p.fecha_consulta)::date,($3)::uuid,(asig.ruta_id)::uuid)
                   ) = 6
 
                   AND fr.sabado = true
@@ -1787,7 +1787,7 @@ router.get(
           WHERE c.deleted_at IS NULL
             AND c.activo = true
             AND asig.activo = true
- AND ${rotacionVisitaSEC.sql('asig',"(CASE WHEN EXISTS(SELECT 1 FROM public.sec_agenda_excepciones sec_ex WHERE sec_ex.empresa_id=public.sec_empresa_datos_actual() AND sec_ex.fecha_operativa=((par.fecha_consulta)::date)::date AND sec_ex.activo) THEN public.sec_fecha_agenda_comercial((par.fecha_consulta)::date,($1)::uuid,(asig.ruta_id)::uuid) ELSE ((par.fecha_consulta)::date)::date END)")}
+ AND ${rotacionVisitaSEC.sql('asig',"public.sec_fecha_agenda_comercial((par.fecha_consulta)::date,($1)::uuid,(asig.ruta_id)::uuid)")}
 
             AND (
               (
@@ -1806,17 +1806,17 @@ router.get(
               c.es_ejecucion = false
               OR (
                 c.es_ejecucion = true
-                AND (COALESCE((to_jsonb(c)->>'ejecucion_semanal')::boolean,false) OR c.semana_ejecucion = (((EXTRACT(DAY FROM (CASE WHEN EXISTS(SELECT 1 FROM public.sec_agenda_excepciones sec_ex WHERE sec_ex.empresa_id=public.sec_empresa_datos_actual() AND sec_ex.fecha_operativa=((par.fecha_consulta)::date)::date AND sec_ex.activo) THEN public.sec_fecha_agenda_comercial((par.fecha_consulta)::date,($1)::uuid,(asig.ruta_id)::uuid) ELSE ((par.fecha_consulta)::date)::date END))::int - 1) / 7) + 1))
+                AND (COALESCE((to_jsonb(c)->>'ejecucion_semanal')::boolean,false) OR c.semana_ejecucion = (((EXTRACT(DAY FROM public.sec_fecha_agenda_comercial((par.fecha_consulta)::date,($1)::uuid,(asig.ruta_id)::uuid))::int - 1) / 7) + 1))
               )
             )
 
             AND (
-              (EXTRACT(ISODOW FROM (CASE WHEN EXISTS(SELECT 1 FROM public.sec_agenda_excepciones sec_ex WHERE sec_ex.empresa_id=public.sec_empresa_datos_actual() AND sec_ex.fecha_operativa=((par.fecha_consulta)::date)::date AND sec_ex.activo) THEN public.sec_fecha_agenda_comercial((par.fecha_consulta)::date,($1)::uuid,(asig.ruta_id)::uuid) ELSE ((par.fecha_consulta)::date)::date END)) = 1 AND fr.lunes = true)
-              OR (EXTRACT(ISODOW FROM (CASE WHEN EXISTS(SELECT 1 FROM public.sec_agenda_excepciones sec_ex WHERE sec_ex.empresa_id=public.sec_empresa_datos_actual() AND sec_ex.fecha_operativa=((par.fecha_consulta)::date)::date AND sec_ex.activo) THEN public.sec_fecha_agenda_comercial((par.fecha_consulta)::date,($1)::uuid,(asig.ruta_id)::uuid) ELSE ((par.fecha_consulta)::date)::date END)) = 2 AND fr.martes = true)
-              OR (EXTRACT(ISODOW FROM (CASE WHEN EXISTS(SELECT 1 FROM public.sec_agenda_excepciones sec_ex WHERE sec_ex.empresa_id=public.sec_empresa_datos_actual() AND sec_ex.fecha_operativa=((par.fecha_consulta)::date)::date AND sec_ex.activo) THEN public.sec_fecha_agenda_comercial((par.fecha_consulta)::date,($1)::uuid,(asig.ruta_id)::uuid) ELSE ((par.fecha_consulta)::date)::date END)) = 3 AND fr.miercoles = true)
-              OR (EXTRACT(ISODOW FROM (CASE WHEN EXISTS(SELECT 1 FROM public.sec_agenda_excepciones sec_ex WHERE sec_ex.empresa_id=public.sec_empresa_datos_actual() AND sec_ex.fecha_operativa=((par.fecha_consulta)::date)::date AND sec_ex.activo) THEN public.sec_fecha_agenda_comercial((par.fecha_consulta)::date,($1)::uuid,(asig.ruta_id)::uuid) ELSE ((par.fecha_consulta)::date)::date END)) = 4 AND fr.jueves = true)
-              OR (EXTRACT(ISODOW FROM (CASE WHEN EXISTS(SELECT 1 FROM public.sec_agenda_excepciones sec_ex WHERE sec_ex.empresa_id=public.sec_empresa_datos_actual() AND sec_ex.fecha_operativa=((par.fecha_consulta)::date)::date AND sec_ex.activo) THEN public.sec_fecha_agenda_comercial((par.fecha_consulta)::date,($1)::uuid,(asig.ruta_id)::uuid) ELSE ((par.fecha_consulta)::date)::date END)) = 5 AND fr.viernes = true)
-              OR (EXTRACT(ISODOW FROM (CASE WHEN EXISTS(SELECT 1 FROM public.sec_agenda_excepciones sec_ex WHERE sec_ex.empresa_id=public.sec_empresa_datos_actual() AND sec_ex.fecha_operativa=((par.fecha_consulta)::date)::date AND sec_ex.activo) THEN public.sec_fecha_agenda_comercial((par.fecha_consulta)::date,($1)::uuid,(asig.ruta_id)::uuid) ELSE ((par.fecha_consulta)::date)::date END)) = 6 AND fr.sabado = true)
+              (EXTRACT(ISODOW FROM public.sec_fecha_agenda_comercial((par.fecha_consulta)::date,($1)::uuid,(asig.ruta_id)::uuid)) = 1 AND fr.lunes = true)
+              OR (EXTRACT(ISODOW FROM public.sec_fecha_agenda_comercial((par.fecha_consulta)::date,($1)::uuid,(asig.ruta_id)::uuid)) = 2 AND fr.martes = true)
+              OR (EXTRACT(ISODOW FROM public.sec_fecha_agenda_comercial((par.fecha_consulta)::date,($1)::uuid,(asig.ruta_id)::uuid)) = 3 AND fr.miercoles = true)
+              OR (EXTRACT(ISODOW FROM public.sec_fecha_agenda_comercial((par.fecha_consulta)::date,($1)::uuid,(asig.ruta_id)::uuid)) = 4 AND fr.jueves = true)
+              OR (EXTRACT(ISODOW FROM public.sec_fecha_agenda_comercial((par.fecha_consulta)::date,($1)::uuid,(asig.ruta_id)::uuid)) = 5 AND fr.viernes = true)
+              OR (EXTRACT(ISODOW FROM public.sec_fecha_agenda_comercial((par.fecha_consulta)::date,($1)::uuid,(asig.ruta_id)::uuid)) = 6 AND fr.sabado = true)
             )
 
           ORDER BY
@@ -2183,7 +2183,7 @@ router.get(
               AND tvp.semana =
                 (
                   (
-                    EXTRACT(DAY FROM (CASE WHEN EXISTS(SELECT 1 FROM public.sec_agenda_excepciones sec_ex WHERE sec_ex.empresa_id=public.sec_empresa_datos_actual() AND sec_ex.fecha_operativa=((CURRENT_DATE)::date)::date AND sec_ex.activo) THEN public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,($1)::uuid,(tvp.ruta_trade_id)::uuid) ELSE ((CURRENT_DATE)::date)::date END)
+                    EXTRACT(DAY FROM public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,($1)::uuid,(tvp.ruta_trade_id)::uuid)
                     )::int - 1
                   ) / 7
                 ) + 1
@@ -2191,7 +2191,7 @@ router.get(
               AND (
 
                 (
-                  EXTRACT(ISODOW FROM (CASE WHEN EXISTS(SELECT 1 FROM public.sec_agenda_excepciones sec_ex WHERE sec_ex.empresa_id=public.sec_empresa_datos_actual() AND sec_ex.fecha_operativa=((CURRENT_DATE)::date)::date AND sec_ex.activo) THEN public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,($1)::uuid,(tvp.ruta_trade_id)::uuid) ELSE ((CURRENT_DATE)::date)::date END)
+                  EXTRACT(ISODOW FROM public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,($1)::uuid,(tvp.ruta_trade_id)::uuid)
                   ) = 1
                   AND fr_trade.lunes = true
                 )
@@ -2199,7 +2199,7 @@ router.get(
                 OR
 
                 (
-                  EXTRACT(ISODOW FROM (CASE WHEN EXISTS(SELECT 1 FROM public.sec_agenda_excepciones sec_ex WHERE sec_ex.empresa_id=public.sec_empresa_datos_actual() AND sec_ex.fecha_operativa=((CURRENT_DATE)::date)::date AND sec_ex.activo) THEN public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,($1)::uuid,(tvp.ruta_trade_id)::uuid) ELSE ((CURRENT_DATE)::date)::date END)
+                  EXTRACT(ISODOW FROM public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,($1)::uuid,(tvp.ruta_trade_id)::uuid)
                   ) = 2
                   AND fr_trade.martes = true
                 )
@@ -2207,7 +2207,7 @@ router.get(
                 OR
 
                 (
-                  EXTRACT(ISODOW FROM (CASE WHEN EXISTS(SELECT 1 FROM public.sec_agenda_excepciones sec_ex WHERE sec_ex.empresa_id=public.sec_empresa_datos_actual() AND sec_ex.fecha_operativa=((CURRENT_DATE)::date)::date AND sec_ex.activo) THEN public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,($1)::uuid,(tvp.ruta_trade_id)::uuid) ELSE ((CURRENT_DATE)::date)::date END)
+                  EXTRACT(ISODOW FROM public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,($1)::uuid,(tvp.ruta_trade_id)::uuid)
                   ) = 3
                   AND fr_trade.miercoles = true
                 )
@@ -2215,7 +2215,7 @@ router.get(
                 OR
 
                 (
-                  EXTRACT(ISODOW FROM (CASE WHEN EXISTS(SELECT 1 FROM public.sec_agenda_excepciones sec_ex WHERE sec_ex.empresa_id=public.sec_empresa_datos_actual() AND sec_ex.fecha_operativa=((CURRENT_DATE)::date)::date AND sec_ex.activo) THEN public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,($1)::uuid,(tvp.ruta_trade_id)::uuid) ELSE ((CURRENT_DATE)::date)::date END)
+                  EXTRACT(ISODOW FROM public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,($1)::uuid,(tvp.ruta_trade_id)::uuid)
                   ) = 4
                   AND fr_trade.jueves = true
                 )
@@ -2223,7 +2223,7 @@ router.get(
                 OR
 
                 (
-                  EXTRACT(ISODOW FROM (CASE WHEN EXISTS(SELECT 1 FROM public.sec_agenda_excepciones sec_ex WHERE sec_ex.empresa_id=public.sec_empresa_datos_actual() AND sec_ex.fecha_operativa=((CURRENT_DATE)::date)::date AND sec_ex.activo) THEN public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,($1)::uuid,(tvp.ruta_trade_id)::uuid) ELSE ((CURRENT_DATE)::date)::date END)
+                  EXTRACT(ISODOW FROM public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,($1)::uuid,(tvp.ruta_trade_id)::uuid)
                   ) = 5
                   AND fr_trade.viernes = true
                 )
@@ -2231,7 +2231,7 @@ router.get(
                 OR
 
                 (
-                  EXTRACT(ISODOW FROM (CASE WHEN EXISTS(SELECT 1 FROM public.sec_agenda_excepciones sec_ex WHERE sec_ex.empresa_id=public.sec_empresa_datos_actual() AND sec_ex.fecha_operativa=((CURRENT_DATE)::date)::date AND sec_ex.activo) THEN public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,($1)::uuid,(tvp.ruta_trade_id)::uuid) ELSE ((CURRENT_DATE)::date)::date END)
+                  EXTRACT(ISODOW FROM public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,($1)::uuid,(tvp.ruta_trade_id)::uuid)
                   ) = 6
                   AND fr_trade.sabado = true
                 )
@@ -2342,7 +2342,7 @@ router.get(
               ON fr.id = asig.frecuencia_id
 
             WHERE asig.activo = true
- AND ${rotacionVisitaSEC.sql('asig',"(CASE WHEN EXISTS(SELECT 1 FROM public.sec_agenda_excepciones sec_ex WHERE sec_ex.empresa_id=public.sec_empresa_datos_actual() AND sec_ex.fecha_operativa=((CURRENT_DATE)::date)::date AND sec_ex.activo) THEN public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,($1)::uuid,(asig.ruta_id)::uuid) ELSE ((CURRENT_DATE)::date)::date END)")}
+ AND ${rotacionVisitaSEC.sql('asig',"public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,($1)::uuid,(asig.ruta_id)::uuid)")}
 
               AND (
 
@@ -2364,7 +2364,7 @@ router.get(
               AND (
 
                 (
-                  EXTRACT(ISODOW FROM (CASE WHEN EXISTS(SELECT 1 FROM public.sec_agenda_excepciones sec_ex WHERE sec_ex.empresa_id=public.sec_empresa_datos_actual() AND sec_ex.fecha_operativa=((CURRENT_DATE)::date)::date AND sec_ex.activo) THEN public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,($1)::uuid,(asig.ruta_id)::uuid) ELSE ((CURRENT_DATE)::date)::date END)
+                  EXTRACT(ISODOW FROM public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,($1)::uuid,(asig.ruta_id)::uuid)
                   ) = 1
                   AND fr.lunes = true
                 )
@@ -2372,7 +2372,7 @@ router.get(
                 OR
 
                 (
-                  EXTRACT(ISODOW FROM (CASE WHEN EXISTS(SELECT 1 FROM public.sec_agenda_excepciones sec_ex WHERE sec_ex.empresa_id=public.sec_empresa_datos_actual() AND sec_ex.fecha_operativa=((CURRENT_DATE)::date)::date AND sec_ex.activo) THEN public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,($1)::uuid,(asig.ruta_id)::uuid) ELSE ((CURRENT_DATE)::date)::date END)
+                  EXTRACT(ISODOW FROM public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,($1)::uuid,(asig.ruta_id)::uuid)
                   ) = 2
                   AND fr.martes = true
                 )
@@ -2380,7 +2380,7 @@ router.get(
                 OR
 
                 (
-                  EXTRACT(ISODOW FROM (CASE WHEN EXISTS(SELECT 1 FROM public.sec_agenda_excepciones sec_ex WHERE sec_ex.empresa_id=public.sec_empresa_datos_actual() AND sec_ex.fecha_operativa=((CURRENT_DATE)::date)::date AND sec_ex.activo) THEN public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,($1)::uuid,(asig.ruta_id)::uuid) ELSE ((CURRENT_DATE)::date)::date END)
+                  EXTRACT(ISODOW FROM public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,($1)::uuid,(asig.ruta_id)::uuid)
                   ) = 3
                   AND fr.miercoles = true
                 )
@@ -2388,7 +2388,7 @@ router.get(
                 OR
 
                 (
-                  EXTRACT(ISODOW FROM (CASE WHEN EXISTS(SELECT 1 FROM public.sec_agenda_excepciones sec_ex WHERE sec_ex.empresa_id=public.sec_empresa_datos_actual() AND sec_ex.fecha_operativa=((CURRENT_DATE)::date)::date AND sec_ex.activo) THEN public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,($1)::uuid,(asig.ruta_id)::uuid) ELSE ((CURRENT_DATE)::date)::date END)
+                  EXTRACT(ISODOW FROM public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,($1)::uuid,(asig.ruta_id)::uuid)
                   ) = 4
                   AND fr.jueves = true
                 )
@@ -2396,7 +2396,7 @@ router.get(
                 OR
 
                 (
-                  EXTRACT(ISODOW FROM (CASE WHEN EXISTS(SELECT 1 FROM public.sec_agenda_excepciones sec_ex WHERE sec_ex.empresa_id=public.sec_empresa_datos_actual() AND sec_ex.fecha_operativa=((CURRENT_DATE)::date)::date AND sec_ex.activo) THEN public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,($1)::uuid,(asig.ruta_id)::uuid) ELSE ((CURRENT_DATE)::date)::date END)
+                  EXTRACT(ISODOW FROM public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,($1)::uuid,(asig.ruta_id)::uuid)
                   ) = 5
                   AND fr.viernes = true
                 )
@@ -2404,7 +2404,7 @@ router.get(
                 OR
 
                 (
-                  EXTRACT(ISODOW FROM (CASE WHEN EXISTS(SELECT 1 FROM public.sec_agenda_excepciones sec_ex WHERE sec_ex.empresa_id=public.sec_empresa_datos_actual() AND sec_ex.fecha_operativa=((CURRENT_DATE)::date)::date AND sec_ex.activo) THEN public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,($1)::uuid,(asig.ruta_id)::uuid) ELSE ((CURRENT_DATE)::date)::date END)
+                  EXTRACT(ISODOW FROM public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,($1)::uuid,(asig.ruta_id)::uuid)
                   ) = 6
                   AND fr.sabado = true
                 )
@@ -2491,7 +2491,7 @@ router.get(
               OR (
                 c.es_ejecucion = true
                 AND (COALESCE((to_jsonb(c)->>'ejecucion_semanal')::boolean,false) OR c.semana_ejecucion = (
-                    ((EXTRACT(DAY FROM (CASE WHEN EXISTS(SELECT 1 FROM public.sec_agenda_excepciones sec_ex WHERE sec_ex.empresa_id=public.sec_empresa_datos_actual() AND sec_ex.fecha_operativa=((CURRENT_DATE)::date)::date AND sec_ex.activo) THEN public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,($1)::uuid,(a.ruta_id)::uuid) ELSE ((CURRENT_DATE)::date)::date END))::int - 1) / 7) + 1
+                    ((EXTRACT(DAY FROM public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,($1)::uuid,(a.ruta_id)::uuid))::int - 1) / 7) + 1
                   ))
               )
             )
