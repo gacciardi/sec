@@ -2218,3 +2218,7 @@ router.post(
 );
 
 module.exports = router;
+
+// Lecturas compartidas para recuperación auditada; no abre ni cierra visitas en vivo.
+module.exports.recuperacionGPS={obtenerClientesAsignados,obtenerTodosClientesAsignados};
+
