@@ -12,14 +12,20 @@ CREATE TABLE IF NOT EXISTS public.sec_agenda_excepciones(
 CREATE UNIQUE INDEX IF NOT EXISTS sec_agenda_unica_activa ON public.sec_agenda_excepciones(empresa_id,fecha_operativa,alcance,coalesce(objetivo_id,'00000000-0000-0000-0000-000000000000'::uuid)) WHERE activo;
 CREATE INDEX IF NOT EXISTS sec_agenda_buscar ON public.sec_agenda_excepciones(empresa_id,fecha_operativa) WHERE activo;
 CREATE TABLE IF NOT EXISTS public.sec_agenda_eventos(id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,empresa_id uuid NOT NULL,excepcion_id uuid NOT NULL,actor_id uuid NOT NULL,accion text NOT NULL,detalle jsonb NOT NULL,creado timestamptz NOT NULL DEFAULT now());
-CREATE OR REPLACE FUNCTION public.sec_fecha_agenda_comercial(dia date,vendedor uuid,ruta uuid) RETURNS date LANGUAGE sql STABLE AS $func$
- SELECT coalesce((
-  SELECT x.fecha_agenda FROM public.sec_agenda_excepciones x
-  WHERE x.empresa_id=coalesce(nullif(current_setting('sec.empresa_id',true),'')::uuid,(SELECT u.empresa_id FROM public.usuarios u WHERE u.id=vendedor),public.sec_empresa_datos_actual())
-    AND x.fecha_operativa=dia AND x.activo
+CREATE OR REPLACE FUNCTION public.sec_fecha_agenda_comercial(dia date,vendedor uuid,ruta uuid) RETURNS date LANGUAGE plpgsql STABLE AS $func$
+ DECLARE empresa uuid; resultado date;
+ BEGIN
+  empresa:=nullif(current_setting('sec.empresa_id',true),'')::uuid;
+  IF empresa IS NULL THEN
+   SELECT u.empresa_id INTO empresa FROM public.usuarios u WHERE u.id=vendedor;
+   empresa:=coalesce(empresa,public.sec_empresa_datos_actual());
+  END IF;
+  SELECT x.fecha_agenda INTO resultado FROM public.sec_agenda_excepciones x
+  WHERE x.empresa_id=empresa AND x.fecha_operativa=dia AND x.activo
     AND (x.alcance='EMPRESA' OR (x.alcance='RUTA' AND x.objetivo_id=ruta) OR (x.alcance='VENDEDOR' AND x.objetivo_id=vendedor))
-  ORDER BY CASE x.alcance WHEN 'VENDEDOR' THEN 0 WHEN 'RUTA' THEN 1 ELSE 2 END,x.creado DESC,x.id LIMIT 1
- ),dia)
+  ORDER BY CASE x.alcance WHEN 'VENDEDOR' THEN 0 WHEN 'RUTA' THEN 1 ELSE 2 END,x.creado DESC,x.id LIMIT 1;
+  RETURN coalesce(resultado,dia);
+ END;
 $func$;
 `;
 async function preparar(db){if(!listos.has(db))listos.set(db,(async()=>{
