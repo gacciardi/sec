@@ -1,7 +1,7 @@
 'use strict';
 const crypto=require('node:crypto'),S=require('../services/safe-logistica'),R=require('../services/safe-reparaciones');
 module.exports=function(db){const r=require('express').Router(),wrap=f=>(q,s,n)=>Promise.resolve().then(()=>f(q,s)).catch(e=>n(e.code==='23505'?S.fail('Ya existe una tarifa con ese código.',409):e)),eid=q=>q.safe.id,aid=q=>q.safe.actor.usuario_id||q.safe.actor.id,admin=q=>{if(q.safe.actor.rol!=='ADMIN')throw S.fail('Solo administración puede modificar precios y avisos',403);};
- r.use(async(q,s,n)=>{try{if(q.safe.area!=='WAREHOUSE'||q.safe.codigo.toLowerCase()!=='safe')throw S.fail('Las reparaciones PDI corresponden a Warehouse de Safe',403);await require('../services/safe-pdi').preparar(db);s.set('Cache-Control','no-store');n();}catch(e){n(e);}});
+ r.use(async(q,s,n)=>{try{if(!['WAREHOUSE','TALLER'].includes(q.safe.area)||q.safe.codigo.toLowerCase()!=='safe')throw S.fail('Las reparaciones PDI corresponden al Taller de Safe',403);await require('../services/safe-pdi').preparar(db);s.set('Cache-Control','no-store');n();}catch(e){n(e);}});
  r.get('/',wrap(async(q,s)=>{const rows=(await db.query('SELECT r.*,i.nombre AS cliente FROM safe_logistica.reparaciones r LEFT JOIN safe_logistica.pdi_unidades pu ON pu.empresa_id=r.empresa_id AND pu.unidad_id=r.unidad_id LEFT JOIN safe_logistica.pdi_importadores i ON i.empresa_id=pu.empresa_id AND i.id=pu.importador_id WHERE r.empresa_id=$1 ORDER BY r.creado DESC LIMIT 1000',[eid(q)])).rows;s.json({ordenes:rows.map(x=>({...x,totales:R.totales(x.lineas)})),admin:q.safe.actor.rol==='ADMIN',canales:R.disponibilidad()});}));
  r.get('/tarifas',wrap(async(q,s)=>s.json((await db.query('SELECT * FROM safe_logistica.reparacion_tarifas WHERE empresa_id=$1 ORDER BY tipo,codigo',[eid(q)])).rows)));
  r.post('/tarifas',wrap(async(q,s)=>{admin(q);const b=q.body||{},id=crypto.randomUUID(),codigo=S.texto(b.codigo,60,true),descripcion=S.texto(b.descripcion,500,true),precio=S.numero(b.precio,1000000000);if(b.precio==null||b.precio===''||!['TRABAJO','REPUESTO','MANO_OBRA'].includes(b.tipo)||!['ARS','USD'].includes(b.moneda))throw S.fail('Revisá tipo, precio y moneda');await S.tx(db,async c=>{await c.query('INSERT INTO safe_logistica.reparacion_tarifas(id,empresa_id,codigo,tipo,descripcion,precio,moneda) VALUES($1,$2,$3,$4,$5,$6,$7)',[id,eid(q),codigo,b.tipo,descripcion,precio,b.moneda]);await S.evento(c,eid(q),aid(q),'TARIFA_REPARACION_CREADA',{id,codigo});});s.status(201).json({id});}));
@@ -12,6 +12,3 @@ module.exports=function(db){const r=require('express').Router(),wrap=f=>(q,s,n)=
  r.put('/:id',wrap(async(q,s)=>s.json(await R.guardar(db,eid(q),aid(q),q.params.id,q.body||{},q.safe.actor.rol==='ADMIN'))));
  return r;
 };
-
-
-

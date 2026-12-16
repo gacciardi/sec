@@ -48,7 +48,7 @@ app.use(express.json());
 console.log("APP.JS CARGADO");
 setTimeout(()=>require('./services/safe-flota-importar-20261204').aplicar(db).then(r=>console.log('Flota Safe importada:',JSON.stringify(r))).catch(e=>console.error('Importación flota Safe pendiente:',e.message)),6000);
 setTimeout(()=>require('./services/retirar-telefono-compartido-20261203').aplicar(db).then(r=>console.log('Retiro de teléfono compartido:',JSON.stringify(r))).catch(e=>console.error('Retiro de teléfono pendiente:',e.message)),1000);
-setTimeout(()=>require('./services/safe-logistica').activar(db).then(()=>require('./services/safe-pdi').activar(db)).then(()=>console.log('Bases de logística y PDI Safe disponibles')).catch(e=>console.error('Bases Safe pendientes:',e.message)),2000);
+setTimeout(()=>require('./services/safe-logistica').activar(db).then(()=>require('./services/safe-pdi').activar(db)).then(()=>require('./services/safe-taller').activar(db)).then(()=>console.log('Bases de logística, PDI y Taller Safe disponibles')).catch(e=>console.error('Bases Safe pendientes:',e.message)),2000);
 setTimeout(()=>require('./services/sec-optimizar-consultas')().catch(e=>console.error('Optimización pendiente:',e.message)),1000);
 
 // Ajuste provisional solicitado el 01/12: se audita y se ejecuta una sola vez.
