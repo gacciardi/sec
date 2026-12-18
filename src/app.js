@@ -43,6 +43,7 @@ app.use('/distribucion/safe-pdi',express.json({limit:'512kb'}),(err,req,res,next
   if(err?.type==='entity.parse.failed')return res.status(400).json({error:'No se pudo leer el PDI. Actualizá antes de reintentar.'});
   next(err);
 });
+app.use('/distribucion/safe/informes',express.json({limit:'512kb'}));
 app.use(express.json());
 
 console.log("APP.JS CARGADO");
@@ -147,4 +148,5 @@ app.listen(PORT, () => {
     }
   }, 5 * 60 * 1000);
 });
+
 

@@ -1,0 +1,12 @@
+'use strict';
+const S=require('../services/safe-logistica'),I=require('../services/safe-informes');
+module.exports=db=>{const r=require('express').Router(),wrap=f=>(q,s,n)=>Promise.resolve().then(()=>f(q,s)).catch(n),multer=require('multer'),upload=multer({storage:multer.memoryStorage(),limits:{fileSize:3*1024*1024,files:1,fields:3,fieldSize:2000}});
+ r.use((q,s,n)=>q.safe?.area==='WAREHOUSE'?n():n(S.fail('Los informes se gestionan desde Warehouse',403)));
+ r.get('/',wrap(async(q,s)=>s.json(await I.listar(db,q.safe.id,q.query.buscar))));
+ r.get('/:id',wrap(async(q,s)=>s.json(await I.leer(db,q.safe.id,q.params.id))));
+ r.get('/:id/imagenes/:imagen',wrap(async(q,s)=>{const im=await I.imagen(db,q.safe.id,q.params.id,q.params.imagen);s.set({'Content-Type':im.tipo,'X-Content-Type-Options':'nosniff','Cache-Control':'private, no-store'}).send(im.datos);}));
+ r.post('/:id/imagenes',upload.single('imagen'),wrap(async(q,s)=>s.status(201).json(await I.cambiarImagen(db,q.safe.id,q.safe.actor.usuario_id||q.safe.actor.id,q.params.id,q.body,q.file))));
+ r.delete('/:id/imagenes/:imagen',wrap(async(q,s)=>s.json(await I.cambiarImagen(db,q.safe.id,q.safe.actor.usuario_id||q.safe.actor.id,q.params.id,q.body,null,q.params.imagen))));
+ r.post('/',wrap(async(q,s)=>s.status(201).json(await I.guardar(db,q.safe.id,q.safe.actor.usuario_id||q.safe.actor.id,q.body))));
+ r.put('/:id',wrap(async(q,s)=>s.json(await I.guardar(db,q.safe.id,q.safe.actor.usuario_id||q.safe.actor.id,q.body,q.params.id))));
+ r.use((e,q,s,n)=>n(e.code==='LIMIT_FILE_SIZE'?S.fail('La imagen debe tener hasta 3 MB'):e));return r;};
