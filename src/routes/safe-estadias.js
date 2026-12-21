@@ -1,0 +1,3 @@
+'use strict';
+const S=require('../services/safe-logistica'),E=require('../services/safe-estadias');
+module.exports=db=>{const r=require('express').Router(),wrap=f=>(q,s,n)=>Promise.resolve().then(()=>f(q,s)).catch(n);r.use((q,s,n)=>q.safe?.area==='WAREHOUSE'?n():n(S.fail('Las estadías se gestionan en Warehouse',403)));r.get('/',wrap(async(q,s)=>s.json(await E.listar(db,q.safe.id))));r.get('/resumen',wrap(async(q,s)=>s.json(await E.resumen(db,q.safe.id,q.query.mes,q.query.importador||null))));r.post('/',wrap(async(q,s)=>s.status(201).json(await E.guardar(db,q.safe.id,q.safe.actor.usuario_id||q.safe.actor.id,q.body))));r.put('/:id',wrap(async(q,s)=>s.json(await E.guardar(db,q.safe.id,q.safe.actor.usuario_id||q.safe.actor.id,q.body,q.params.id))));return r;};
