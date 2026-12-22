@@ -316,6 +316,17 @@ router.get("/", async (req, res) => {
     const result =
       await db.query(
         `
+        WITH pagina_clientes AS MATERIALIZED (
+          SELECT c.id
+          FROM clientes c
+          LEFT JOIN rutas r ON r.id=c.ruta_id
+          LEFT JOIN usuarios uc ON uc.id=c.vendedor_id
+          LEFT JOIN usuarios ur ON ur.id=r.vendedor_id
+          ${where}
+          ORDER BY ${busquedaClientes.orden}c.nombre ASC,c.codigo_cliente ASC,c.id ASC
+          LIMIT $${posicionLimit} OFFSET $${posicionOffset}
+        )
+
         SELECT
           c.id,
           c.codigo_cliente,
@@ -423,7 +434,8 @@ router.get("/", async (req, res) => {
             '[]'::json
           ) AS asignaciones
 
-        FROM clientes c
+        FROM pagina_clientes pagina
+        JOIN clientes c ON c.id=pagina.id
 
         LEFT JOIN canales ca
           ON ca.id = c.canal_id
@@ -519,15 +531,12 @@ router.get("/", async (req, res) => {
         ) asig_resumen
           ON true
 
-        ${where}
+
 
         ORDER BY
           ${busquedaClientes.orden}c.nombre ASC,
           c.codigo_cliente ASC,
           c.id ASC
-
-        LIMIT $${posicionLimit}
-        OFFSET $${posicionOffset}
         `,
         params
       );
@@ -5945,3 +5954,4 @@ router.put(
 );
 
 module.exports = router;
+

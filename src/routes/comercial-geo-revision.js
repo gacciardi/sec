@@ -19,7 +19,7 @@ module.exports=function(db,contexto,options={}){
  const where="proceso_id=$1 AND ($2='' OR estado=$2 OR ($2='DIFERENCIA' AND (propuesta->>'distancia_m')::numeric>100) OR ($2='HASTA_15' AND (propuesta->>'distancia_m')::numeric<=15) OR ($2='ENTRE_16_100' AND (propuesta->>'distancia_m')::numeric>15 AND (propuesta->>'distancia_m')::numeric<=100) OR ($2='HASTA_100' AND (propuesta->>'distancia_m')::numeric<=100) OR ($2='FUERA_RADIO' AND (propuesta->>'distancia_m')::numeric>coalesce(nullif((ficha->>'radio_geocerca')::numeric,0),30)) OR ($2='SIN_PROPUESTA' AND propuesta IS NULL)) AND ($3='' OR strpos(lower(concat_ws(' ',ficha->>'codigo_cliente',ficha->>'nombre',ficha->>'direccion',ficha->>'localidad',detalle)),lower($3))>0)";
  const p=[j.id,filtro,buscar];const total=(await db.query('SELECT count(*)::int AS n FROM public.comercial_geo_revision_items WHERE '+where,p)).rows[0].n;
  const filas=(await db.query('SELECT cliente_id,ficha,propuesta,estado,detalle FROM public.comercial_geo_revision_items WHERE '+where+" ORDER BY ficha->>'codigo_cliente',cliente_id LIMIT $4 OFFSET $5",[...p,limite,offset])).rows.map(f=>({...f,ficha:{...f.ficha,localidad:require('../services/clientes-localidades').canonica(f.ficha.localidad)}}));
- const protecciones=(await db.query(`SELECT count(*)::int AS total,count(*) FILTER(WHERE ficha->>'encontrado'='true')::int AS encontrados,count(*) FILTER(WHERE coalesce((ficha->>'encontrado')::boolean,false)=false AND ((ficha->>'historial')::int>0 OR ficha->>'localizador'='true'))::int AS corregidos,count(*) FILTER(WHERE propuesta IS NOT NULL)::int AS comparados,count(*) FILTER(WHERE (propuesta->>'distancia_m')::numeric<=15)::int AS hasta_15,count(*) FILTER(WHERE (propuesta->>'distancia_m')::numeric>15 AND (propuesta->>'distancia_m')::numeric<=100)::int AS entre_16_100,count(*) FILTER(WHERE (propuesta->>'distancia_m')::numeric>coalesce(nullif((ficha->>'radio_geocerca')::numeric,0),30))::int AS fuera_radio,count(*) FILTER(WHERE (propuesta->>'distancia_m')::numeric>100)::int AS diferencias FROM public.comercial_geo_revision_items WHERE proceso_id=$1`,[j.id])).rows[0];
+ const protecciones=(await db.query(`SELECT count(*)::int AS total,count(*) FILTER(WHERE ficha->>'encontrado'='true')::int AS encontrados,count(*) FILTER(WHERE coalesce((ficha->>'encontrado')::boolean,false)=false AND ((ficha->>'historial')::int>0 OR ficha->>'localizador'='true'))::int AS corregidos,count(*) FILTER(WHERE estado='PROTEGIDO' AND propuesta IS NOT NULL AND coalesce((ficha->>'encontrado')::boolean,false)=false AND coalesce((ficha->>'historial')::int,0)=0 AND coalesce((ficha->>'localizador')::boolean,false)=false)::int AS propuestas_sin_historial,count(*) FILTER(WHERE propuesta IS NOT NULL)::int AS comparados,count(*) FILTER(WHERE (propuesta->>'distancia_m')::numeric<=15)::int AS hasta_15,count(*) FILTER(WHERE (propuesta->>'distancia_m')::numeric>15 AND (propuesta->>'distancia_m')::numeric<=100)::int AS entre_16_100,count(*) FILTER(WHERE (propuesta->>'distancia_m')::numeric>coalesce(nullif((ficha->>'radio_geocerca')::numeric,0),30))::int AS fuera_radio,count(*) FILTER(WHERE (propuesta->>'distancia_m')::numeric>100)::int AS diferencias FROM public.comercial_geo_revision_items WHERE proceso_id=$1`,[j.id])).rows[0];
  return {proceso:j,resumen,protecciones,total,offset,filas};
  }
  r.get('/revision/rutas',wrap(async(q,s)=>{const a=await actor(q);await preparar(db);const rutas=(await db.query("SELECT r.id,r.nombre FROM public.rutas r WHERE r.sec_empresa_id=$1 AND r.activo AND r.tipo_atencion='PRESENCIAL' ORDER BY r.nombre",[a.empresa_publica_id])).rows;s.set('Cache-Control','no-store').json({rutas});}));
@@ -54,7 +54,7 @@ module.exports=function(db,contexto,options={}){
  });s.json({ok:true});}));
  r.post('/revision/:id/candidatos',wrap(async(q,s)=>{
  const a=await actor(q);await preparar(db);
- await transaccion(a,async c=>{
+ const resultado=await transaccion(a,async c=>{
  const j=await trabajo(c,a,q.params.id,true);if(!['DIAGNOSTICADO','FINALIZADO'].includes(j.estado))throw fail('Esperá a que termine el diagnóstico.',409);
  const items=(await c.query("SELECT * FROM public.comercial_geo_revision_items WHERE proceso_id=$1 AND estado='PROTEGIDO' AND propuesta IS NOT NULL AND coalesce((ficha->>'encontrado')::boolean,false)=false AND coalesce((ficha->>'historial')::int,0)=0 AND coalesce((ficha->>'localizador')::boolean,false)=false FOR UPDATE",[j.id])).rows;
  for(const item of items){
@@ -62,7 +62,9 @@ module.exports=function(db,contexto,options={}){
  const out=!f?{estado:'OMITIDO',detalle:'Cliente no disponible.'}:!core.mismaFicha(f,item.ficha)?{estado:'OMITIDO',detalle:'La ficha cambió desde el diagnóstico.'}:core.candidatoRevisado(f,item.propuesta);
  await guardar(c,j,item,out);
  }
- });s.json({ok:true});
+ const resumen=(await c.query("SELECT count(*) FILTER(WHERE estado='CANDIDATO')::int AS candidatos,count(*) FILTER(WHERE estado='REVISAR')::int AS revisar FROM public.comercial_geo_revision_items WHERE proceso_id=$1",[j.id])).rows[0];
+ return {ok:true,evaluados:items.length,...resumen,mensaje:resumen.candidatos?'Hay '+resumen.candidatos+' propuestas precisas listas para revisar. Las coordenadas todavía no se modificaron.':'No hay propuestas precisas sin historial para aprobar.'+(resumen.revisar?' Podés consultar los '+resumen.revisar+' casos que requieren revisión.':'')};
+ });s.json(resultado);
  }));
  r.post('/revision/:id/aplicar-revisados',wrap(async(q,s)=>{
  const a=await actor(q);await preparar(db);
@@ -139,3 +141,4 @@ module.exports=function(db,contexto,options={}){
  if(!options.sinWorker){const t=setInterval(tick,1500);t.unref();}
  r.tick=tick;return r;
 };
+
