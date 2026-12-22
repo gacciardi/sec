@@ -32,7 +32,7 @@ module.exports=function(db,contexto,options={}){
  if(!key())throw fail('Falta habilitar Google Geocoding API.',503);await preparar(db);
  const id=await transaccion(a,async c=>{
  if(ruta&&!(await c.query('SELECT id FROM public.rutas WHERE id=$1 AND sec_empresa_id=$2 AND activo',[ruta,a.empresa_publica_id])).rowCount)throw fail('Ruta no disponible.',404);
- if((await c.query("SELECT id FROM public.comercial_geo_revision WHERE empresa_id=$1 AND estado IN ('DIAGNOSTICANDO','PAUSADO','APLICANDO','REVERTIENDO')",[a.empresa_publica_id])).rowCount)throw fail('Ya hay un proceso activo. Consultalo o pausalo antes de continuar.',409);
+ if((await c.query("SELECT id FROM public.comercial_geo_revision WHERE empresa_id=$1 AND estado IN ('DIAGNOSTICANDO','SEGUNDA_REVISION','APLICANDO_SEGUNDA','PAUSADO','APLICANDO','REVERTIENDO')",[a.empresa_publica_id])).rowCount)throw fail('Ya hay un proceso activo. Consultalo o pausalo antes de continuar.',409);
  const id=crypto.randomUUID();await c.query('INSERT INTO public.comercial_geo_revision(id,empresa_id,actor_id,ruta_id) VALUES($1,$2,$3,$4)',[id,a.empresa_publica_id,a.usuario_id,ruta]);
  const sql=core.fichaSQL.replace('c.id=$1 AND c.sec_empresa_id=$2','c.sec_empresa_id=$1')+" AND ($2::uuid IS NULL OR c.ruta_id=$2 OR EXISTS(SELECT 1 FROM public.clientes_asignaciones ca WHERE ca.cliente_id=c.id AND ca.sec_empresa_id=c.sec_empresa_id AND ca.activo AND ca.ruta_id=$2))";
  const fs=(await c.query(sql,[a.empresa_publica_id,ruta])).rows;
@@ -43,10 +43,10 @@ module.exports=function(db,contexto,options={}){
  return id;
  });s.status(201).set('Cache-Control','no-store').json(await estado(a,id));
  }));
- r.post('/revision/:id/pausa',wrap(async(q,s)=>{const a=await actor(q);await preparar(db);await transaccion(a,async c=>{const j=await trabajo(c,a,q.params.id,true);if(q.body?.reanudar===true){if(j.estado!=='PAUSADO')throw fail('El proceso no está pausado.',409);await c.query("UPDATE public.comercial_geo_revision SET estado=CASE WHEN fase='SEGUNDA_REVISION' THEN 'DIAGNOSTICANDO' ELSE fase END,detalle='',actualizado_en=now() WHERE id=$1",[j.id]);}else{if(!['DIAGNOSTICANDO','APLICANDO','REVERTIENDO'].includes(j.estado))throw fail('El proceso ya terminó.',409);await c.query("UPDATE public.comercial_geo_revision SET estado='PAUSADO',fase=CASE WHEN fase='SEGUNDA_REVISION' THEN fase ELSE $2 END,detalle='Pausado por el operador.',actualizado_en=now() WHERE id=$1",[j.id,j.estado]);}});s.json({ok:true});}));
+ r.post('/revision/:id/pausa',wrap(async(q,s)=>{const a=await actor(q);await preparar(db);await transaccion(a,async c=>{const j=await trabajo(c,a,q.params.id,true);if(q.body?.reanudar===true){if(j.estado!=='PAUSADO')throw fail('El proceso no está pausado.',409);await c.query("UPDATE public.comercial_geo_revision SET estado=fase,detalle='',actualizado_en=now() WHERE id=$1",[j.id]);}else{if(!['DIAGNOSTICANDO','SEGUNDA_REVISION','APLICANDO_SEGUNDA','APLICANDO','REVERTIENDO'].includes(j.estado))throw fail('El proceso ya terminó.',409);await c.query("UPDATE public.comercial_geo_revision SET estado='PAUSADO',fase=CASE WHEN fase='SEGUNDA_REVISION' THEN fase ELSE $2 END,detalle='Pausado por el operador.',actualizado_en=now() WHERE id=$1",[j.id,j.estado]);}});s.json({ok:true});}));
  r.post('/revision/:id/aplicar',wrap(async(q,s)=>{const a=await actor(q);await preparar(db);if(q.body?.confirmar!==true)throw fail('Confirmá la aplicación por lote.');
  await transaccion(a,async c=>{const j=await trabajo(c,a,q.params.id,true);if(!['DIAGNOSTICADO','FINALIZADO'].includes(j.estado))throw fail('Esperá a que termine el diagnóstico.',409);
- if((await c.query("SELECT id FROM public.comercial_geo_revision WHERE empresa_id=$1 AND id<>$2 AND estado IN ('DIAGNOSTICANDO','PAUSADO','APLICANDO','REVERTIENDO')",[a.empresa_publica_id,j.id])).rowCount)throw fail('Hay otro proceso activo.',409);
+ if((await c.query("SELECT id FROM public.comercial_geo_revision WHERE empresa_id=$1 AND id<>$2 AND estado IN ('DIAGNOSTICANDO','SEGUNDA_REVISION','APLICANDO_SEGUNDA','PAUSADO','APLICANDO','REVERTIENDO')",[a.empresa_publica_id,j.id])).rowCount)throw fail('Hay otro proceso activo.',409);
  const aptos=(await c.query("SELECT count(*)::int AS n FROM public.comercial_geo_revision_items WHERE proceso_id=$1 AND estado='APTO'",[j.id])).rows[0].n;
  if(!aptos||q.body.cantidad!==aptos)throw fail('Cambió la cantidad de correcciones. Actualizá y revisá el resumen.',409);
  await c.query("UPDATE public.comercial_geo_revision_items SET estado='PROGRAMADO' WHERE proceso_id=$1 AND estado='APTO'",[j.id]);
@@ -73,11 +73,12 @@ module.exports=function(db,contexto,options={}){
  const resultado=await transaccion(a,async c=>{
  const j=await trabajo(c,a,q.params.id,true);
  if(!['DIAGNOSTICADO','FINALIZADO'].includes(j.estado))throw fail('Esperá a que termine el proceso activo.',409);
- if((await c.query("SELECT id FROM public.comercial_geo_revision WHERE empresa_id=$1 AND id<>$2 AND estado IN ('DIAGNOSTICANDO','PAUSADO','APLICANDO','REVERTIENDO')",[a.empresa_publica_id,j.id])).rowCount)throw fail('Hay otro proceso activo.',409);
- const n=(await c.query("SELECT count(*)::int AS n FROM public.comercial_geo_revision_items WHERE proceso_id=$1 AND estado='REVISAR'",[j.id])).rows[0].n;
+ if((await c.query("SELECT id FROM public.comercial_geo_revision WHERE empresa_id=$1 AND id<>$2 AND estado IN ('DIAGNOSTICANDO','SEGUNDA_REVISION','APLICANDO_SEGUNDA','PAUSADO','APLICANDO','REVERTIENDO')",[a.empresa_publica_id,j.id])).rowCount)throw fail('Hay otro proceso activo.',409);
+ const conteo=(await c.query("SELECT count(*)::int AS n,count(*) FILTER(WHERE estado='SEGUNDA_PENDIENTE')::int AS pendientes FROM public.comercial_geo_revision_items WHERE proceso_id=$1 AND estado IN ('REVISAR','SEGUNDA_PENDIENTE')",[j.id])).rows[0];
+ const continuar=Number(conteo.pendientes)>0,n=continuar?conteo.pendientes:conteo.n;
  if(!n||q.body.cantidad!==n)throw fail('Cambió la cantidad pendiente. Actualizá el listado antes de iniciar.',409);
- await c.query("UPDATE public.comercial_geo_revision_items SET estado='SEGUNDA_PENDIENTE',detalle='Pendiente de segunda revisión automática.',actualizado_en=now() WHERE proceso_id=$1 AND estado='REVISAR'",[j.id]);
- await c.query("UPDATE public.comercial_geo_revision SET estado='DIAGNOSTICANDO',fase='SEGUNDA_REVISION',detalle='Segunda revisión automática en curso. No modifica coordenadas.',actualizado_en=now() WHERE id=$1",[j.id]);
+ if(!continuar)await c.query("UPDATE public.comercial_geo_revision_items SET estado='SEGUNDA_PENDIENTE',detalle='Pendiente de segunda revisión automática.',actualizado_en=now() WHERE proceso_id=$1 AND estado='REVISAR'",[j.id]);
+ await c.query("UPDATE public.comercial_geo_revision SET estado='SEGUNDA_REVISION',fase='SEGUNDA_REVISION',detalle='Segunda revisión automática en curso. No modifica coordenadas.',actualizado_en=now() WHERE id=$1",[j.id]);
  return {ok:true,cantidad:n,mensaje:'Segunda revisión iniciada. Las coincidencias confiables quedarán pendientes de aprobación.'};
  });s.json(resultado);
  }));
@@ -86,16 +87,16 @@ module.exports=function(db,contexto,options={}){
  if(q.body?.confirmar!==true||q.body?.aceptar_origen_sin_verificar!==true)throw fail('Revisá el listado y confirmá expresamente el lote sin historial.');
  await transaccion(a,async c=>{
  const j=await trabajo(c,a,q.params.id,true);if(!['DIAGNOSTICADO','FINALIZADO'].includes(j.estado))throw fail('El proceso sigue activo.',409);
- if((await c.query("SELECT id FROM public.comercial_geo_revision WHERE empresa_id=$1 AND id<>$2 AND estado IN ('DIAGNOSTICANDO','PAUSADO','APLICANDO','REVERTIENDO')",[a.empresa_publica_id,j.id])).rowCount)throw fail('Hay otro proceso activo.',409);
+ if((await c.query("SELECT id FROM public.comercial_geo_revision WHERE empresa_id=$1 AND id<>$2 AND estado IN ('DIAGNOSTICANDO','SEGUNDA_REVISION','APLICANDO_SEGUNDA','PAUSADO','APLICANDO','REVERTIENDO')",[a.empresa_publica_id,j.id])).rowCount)throw fail('Hay otro proceso activo.',409);
  const n=(await c.query("SELECT count(*)::int AS n FROM public.comercial_geo_revision_items WHERE proceso_id=$1 AND estado='CANDIDATO'",[j.id])).rows[0].n;
  if(!n||q.body.cantidad!==n)throw fail('Cambió el listado. Actualizá antes de aprobarlo.',409);
  await c.query("UPDATE public.comercial_geo_revision_items SET estado='PROGRAMADO',propuesta=propuesta||jsonb_build_object('revision_especial_autorizada',true,'autor_revision',$2::text,'fecha_revision',now()) WHERE proceso_id=$1 AND estado='CANDIDATO'",[j.id,a.usuario_id]);
- await c.query("UPDATE public.comercial_geo_revision SET estado='APLICANDO',fase='APLICANDO',actor_id=$2,detalle='Lote sin historial aprobado expresamente después de revisar las propuestas.',actualizado_en=now() WHERE id=$1",[j.id,a.usuario_id]);
+ await c.query("UPDATE public.comercial_geo_revision SET estado='APLICANDO_SEGUNDA',fase='APLICANDO_SEGUNDA',actor_id=$2,detalle='Lote sin historial aprobado expresamente después de revisar las propuestas.',actualizado_en=now() WHERE id=$1",[j.id,a.usuario_id]);
  });s.json({ok:true});
  }));
  r.post('/revision/:id/revertir',wrap(async(q,s)=>{const a=await actor(q);await preparar(db);if(q.body?.confirmar!==true)throw fail('Confirmá la reversión del lote.');
  await transaccion(a,async c=>{const j=await trabajo(c,a,q.params.id,true);if(!['FINALIZADO','DIAGNOSTICADO'].includes(j.estado))throw fail('El proceso sigue activo.',409);
- if((await c.query("SELECT id FROM public.comercial_geo_revision WHERE empresa_id=$1 AND id<>$2 AND estado IN ('DIAGNOSTICANDO','PAUSADO','APLICANDO','REVERTIENDO')",[a.empresa_publica_id,j.id])).rowCount)throw fail('Hay otro proceso activo.',409);
+ if((await c.query("SELECT id FROM public.comercial_geo_revision WHERE empresa_id=$1 AND id<>$2 AND estado IN ('DIAGNOSTICANDO','SEGUNDA_REVISION','APLICANDO_SEGUNDA','PAUSADO','APLICANDO','REVERTIENDO')",[a.empresa_publica_id,j.id])).rowCount)throw fail('Hay otro proceso activo.',409);
  const n=await c.query("UPDATE public.comercial_geo_revision_items SET estado='REVERTIR' WHERE proceso_id=$1 AND estado='APLICADO'",[j.id]);if(!n.rowCount)throw fail('No hay cambios aplicados para revertir.');
  await c.query("UPDATE public.comercial_geo_revision SET estado='REVERTIENDO',fase='REVERTIENDO',actor_id=$2,detalle='Reversión autorizada.',actualizado_en=now() WHERE id=$1",[j.id,a.usuario_id]);});s.json({ok:true});}));
  async function guardar(c,j,item,out){await c.query('UPDATE public.comercial_geo_revision_items SET estado=$3,detalle=$4,propuesta=CASE WHEN $6::boolean THEN $5::jsonb ELSE coalesce($5::jsonb,propuesta) END,actualizado_en=now() WHERE proceso_id=$1 AND cliente_id=$2',[j.id,item.cliente_id,out.estado,out.detalle,out.propuesta?JSON.stringify(out.propuesta):null,out.limpiar_propuesta===true]);await c.query('UPDATE public.comercial_geo_revision SET actualizado_en=now() WHERE id=$1',[j.id]);}
@@ -126,16 +127,16 @@ module.exports=function(db,contexto,options={}){
  try{
  const exists=(await db.query("SELECT to_regclass('public.comercial_geo_revision') AS t")).rows[0]?.t;if(!exists)return;
  c=await db.connect();locked=(await c.query('SELECT pg_try_advisory_lock($1) AS ok',[LOCK])).rows[0].ok;if(!locked)return;
- j=(await c.query("SELECT * FROM public.comercial_geo_revision WHERE estado IN ('DIAGNOSTICANDO','APLICANDO','REVERTIENDO') ORDER BY actualizado_en,creado_en LIMIT 1")).rows[0];if(!j)return;
+ j=(await c.query("SELECT * FROM public.comercial_geo_revision WHERE estado IN ('DIAGNOSTICANDO','SEGUNDA_REVISION','APLICANDO_SEGUNDA','APLICANDO','REVERTIENDO') ORDER BY actualizado_en,creado_en LIMIT 1")).rows[0];if(!j)return;
  await preparar(db);await c.query('BEGIN');await c.query("SELECT set_config('sec.empresa_id',$1,true)",[j.empresa_id]);
  // Se vuelve a leer bajo bloqueo: pausa/aprobación y procesamiento se serializan.
  j=(await c.query('SELECT * FROM public.comercial_geo_revision WHERE id=$1 FOR UPDATE',[j.id])).rows[0];
- const segunda=j.estado==='DIAGNOSTICANDO'&&j.fase==='SEGUNDA_REVISION';
- const estadoPendiente=segunda?'SEGUNDA_PENDIENTE':{DIAGNOSTICANDO:'PENDIENTE',APLICANDO:'PROGRAMADO',REVERTIENDO:'REVERTIR'}[j.estado];if(!estadoPendiente){await c.query('COMMIT');return;}
+ const segunda=j.estado==='SEGUNDA_REVISION';
+ const estadoPendiente=segunda?'SEGUNDA_PENDIENTE':{DIAGNOSTICANDO:'PENDIENTE',APLICANDO:'PROGRAMADO',APLICANDO_SEGUNDA:'PROGRAMADO',REVERTIENDO:'REVERTIR'}[j.estado];if(!estadoPendiente){await c.query('COMMIT');return;}
  const item=(await c.query('SELECT * FROM public.comercial_geo_revision_items WHERE proceso_id=$1 AND estado=$2 ORDER BY cliente_id LIMIT 1 FOR UPDATE',[j.id,estadoPendiente])).rows[0];
- if(!item){await c.query("UPDATE public.comercial_geo_revision SET estado=$2,detalle=$3,actualizado_en=now() WHERE id=$1",[j.id,j.estado==='DIAGNOSTICANDO'?'DIAGNOSTICADO':'FINALIZADO',segunda?'Segunda revisión terminada. Revisá las coincidencias confiables antes de aprobar el lote. Las coordenadas no se modificaron.':j.estado==='DIAGNOSTICANDO'?'Diagnóstico terminado. Las coordenadas no se modificaron.':'Proceso terminado.']);await c.query('COMMIT');return;}
+ if(!item){await c.query("UPDATE public.comercial_geo_revision SET estado=$2,detalle=$3,actualizado_en=now() WHERE id=$1",[j.id,(segunda||j.estado==='DIAGNOSTICANDO')?'DIAGNOSTICADO':'FINALIZADO',segunda?'Segunda revisión terminada. Revisá las coincidencias confiables antes de aprobar el lote. Las coordenadas no se modificaron.':j.estado==='DIAGNOSTICANDO'?'Diagnóstico terminado. Las coordenadas no se modificaron.':'Proceso terminado.']);await c.query('COMMIT');return;}
  let out;
- if(j.estado!=='DIAGNOSTICANDO')out=await cambiar(c,j,item,j.estado==='REVERTIENDO');
+ if(!segunda&&j.estado!=='DIAGNOSTICANDO')out=await cambiar(c,j,item,j.estado==='REVERTIENDO');
  else{
  const f=(await c.query(core.fichaSQL,[item.cliente_id,j.empresa_id])).rows[0];
  if(!f)out={estado:'OMITIDO',detalle:'Cliente no disponible.'};
@@ -152,7 +153,7 @@ module.exports=function(db,contexto,options={}){
  }
  if(segunda)out.limpiar_propuesta=true;
  await guardar(c,j,item,out);await c.query('COMMIT');
- }catch(e){if(c){try{await c.query('ROLLBACK');if(j)await c.query("UPDATE public.comercial_geo_revision SET fase=CASE WHEN fase='SEGUNDA_REVISION' THEN fase ELSE estado END,estado='PAUSADO',detalle=$2,actualizado_en=now() WHERE id=$1 AND estado IN ('DIAGNOSTICANDO','APLICANDO','REVERTIENDO')",[j.id,e.status?e.message:'Proceso pausado. No se confirmó el último cambio; podés reanudar.']);}catch{}}}
+ }catch(e){if(c){try{await c.query('ROLLBACK');if(j)await c.query("UPDATE public.comercial_geo_revision SET fase=CASE WHEN fase='SEGUNDA_REVISION' THEN fase ELSE estado END,estado='PAUSADO',detalle=$2,actualizado_en=now() WHERE id=$1 AND estado IN ('DIAGNOSTICANDO','SEGUNDA_REVISION','APLICANDO_SEGUNDA','APLICANDO','REVERTIENDO')",[j.id,e.status?e.message:'Proceso pausado. No se confirmó el último cambio; podés reanudar.']);}catch{}}}
  finally{if(locked)try{await c.query('SELECT pg_advisory_unlock($1)',[LOCK]);}catch{}c?.release();busy=false;}
  }
  if(!options.sinWorker){const t=setInterval(tick,1500);t.unref();}

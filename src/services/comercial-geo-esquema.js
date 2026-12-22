@@ -14,6 +14,7 @@ module.exports=async function preparar(db){
  ficha jsonb NOT NULL,propuesta jsonb,estado text NOT NULL DEFAULT 'PENDIENTE',detalle text NOT NULL DEFAULT '',historial_id uuid,
  actualizado_en timestamptz NOT NULL DEFAULT now(),PRIMARY KEY(proceso_id,cliente_id));
  CREATE UNIQUE INDEX IF NOT EXISTS comercial_geo_revision_activo ON public.comercial_geo_revision(empresa_id) WHERE estado IN ('DIAGNOSTICANDO','PAUSADO','APLICANDO','REVERTIENDO');
+ CREATE UNIQUE INDEX IF NOT EXISTS comercial_geo_revision_activo_v2 ON public.comercial_geo_revision(empresa_id) WHERE estado IN ('DIAGNOSTICANDO','SEGUNDA_REVISION','APLICANDO_SEGUNDA','PAUSADO','APLICANDO','REVERTIENDO');
  CREATE INDEX IF NOT EXISTS comercial_geo_revision_pendientes ON public.comercial_geo_revision_items(proceso_id,estado);
  CREATE INDEX IF NOT EXISTS comercial_geo_historial_cliente ON public.clientes_coordenadas_historial(cliente_id);
  CREATE INDEX IF NOT EXISTS comercial_geo_visitas_cliente ON public.visitas(cliente_id);
@@ -38,3 +39,4 @@ module.exports=async function preparar(db){
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
  })().catch(e=>{listo=null;throw e;});return listo;
 };
+
