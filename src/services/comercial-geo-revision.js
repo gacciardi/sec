@@ -88,5 +88,15 @@ const fichaSQL=`SELECT c.id,c.codigo_cliente,c.nombre,c.direccion,c.localidad,c.
  EXISTS(SELECT 1 FROM public.localizaciones_clientes l WHERE l.cliente_id=c.id AND l.sec_empresa_id=c.sec_empresa_id) AS localizador,
  EXISTS(SELECT 1 FROM public.visitas v WHERE v.cliente_id=c.id AND v.sec_empresa_id=c.sec_empresa_id) AS encontrado
  FROM public.clientes c WHERE c.id=$1 AND c.sec_empresa_id=$2 AND c.activo AND c.deleted_at IS NULL`;
-module.exports={uuid,distancia,proteccion,resolver,mismaFicha,mismaLocalidad,candidatoRevisado,fichaSQL,consultaSegunda,resolverSegunda,evaluarSegunda,domicilioSegunda};
+// El listado manual usa coordenadas actuales y excluye protecciones actuales,
+// no solo las que había cuando se hizo el diagnóstico.
+const manualSQL=`FROM public.comercial_geo_revision_items i
+ JOIN public.clientes c ON c.id=i.cliente_id AND c.sec_empresa_id=$2
+ LEFT JOIN public.rutas r ON r.id=c.ruta_id AND r.sec_empresa_id=c.sec_empresa_id
+ WHERE i.proceso_id=$1 AND i.estado='REVISAR' AND c.activo AND c.deleted_at IS NULL
+ AND NOT EXISTS(SELECT 1 FROM public.visitas v WHERE v.cliente_id=c.id AND v.sec_empresa_id=c.sec_empresa_id)
+ AND NOT EXISTS(SELECT 1 FROM public.clientes_coordenadas_historial h WHERE h.cliente_id=c.id AND h.sec_empresa_id=c.sec_empresa_id)
+ AND NOT EXISTS(SELECT 1 FROM public.localizaciones_clientes l WHERE l.cliente_id=c.id AND l.sec_empresa_id=c.sec_empresa_id)
+ AND ($3='' OR strpos(lower(concat_ws(' ',c.codigo_cliente,c.nombre,c.direccion,c.localidad,r.nombre)),lower($3))>0)`;
+module.exports={uuid,distancia,proteccion,resolver,mismaFicha,mismaLocalidad,candidatoRevisado,fichaSQL,consultaSegunda,resolverSegunda,evaluarSegunda,domicilioSegunda,manualSQL};
 
