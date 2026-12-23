@@ -9,7 +9,7 @@ function distancia(a,b,c,d){
  return Math.round(6371000*2*Math.asin(Math.sqrt(Math.min(1,h))));
 }
 function proteccion(f){
- if(f.encontrado)return 'Cliente encontrado en verde: conserva su ubicación.';
+ if(f.encontrado)return 'Protegido por visitas anteriores.';
  if(Number(f.historial)>0||f.localizador)return 'Ubicación con historial de SEC o APK: protegida.';
  if(!f.original_comprobable)return 'Origen de las coordenadas sin verificar: solo diagnóstico.';
  return '';
