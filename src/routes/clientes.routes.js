@@ -5084,79 +5084,22 @@ ACTUALIZAR SOLO UBICACIÓN
 =================================
 */
 
+// Compatibilidad para pantallas Ubicar anteriores: la protección también vive aquí.
 router.put("/:id/ubicacion", async (req, res) => {
-  try {
-    const { id } = req.params;
-
-    const {
-      latitud,
-      longitud,
-      radio_geocerca
-    } = req.body;
-
-    const coordenadas =
-      normalizarCoordenadas(
-        latitud,
-        longitud
-      );
-
-    if (
-      coordenadas.latitud === null ||
-      coordenadas.longitud === null
-    ) {
-      return res.status(400).json({
-        error: "Coordenadas inválidas"
-      });
-    }
-
-    const radio =
-      normalizarNumero(
-        radio_geocerca
-      ) || 15;
-
-    const result =
-      await db.query(
-        `
-        UPDATE clientes
-        SET
-          latitud = $1,
-          longitud = $2,
-          radio_geocerca = $3,
-          updated_at = NOW()
-        WHERE id = $4
-          AND deleted_at IS NULL
-        RETURNING *
-        `,
-        [
-          coordenadas.latitud,
-          coordenadas.longitud,
-          radio,
-          id
-        ]
-      );
-
-    if (result.rows.length === 0) {
-      return res.status(404).json({
-        error: "Cliente no encontrado"
-      });
-    }
-
-    res.json({
-      mensaje: "Ubicación actualizada correctamente",
-      cliente: result.rows[0]
-    });
-
-  } catch (error) {
-    console.error(
-      "ERROR ACTUALIZANDO UBICACIÓN:",
-      error
-    );
-
-    res.status(500).json({
-      error: "Error al actualizar ubicación",
-      detalle: error.message
-    });
-  }
+ const empresa=require('../services/sec-contexto-empresa').actual();
+ if(!empresa)return res.status(403).json({error:'Ingresá nuevamente a SEC para ubicar clientes.'});
+ const c=await db.connect();try{
+ await c.query('BEGIN');
+ const core=require('../services/comercial-geo-revision');
+ if(!core.uuid(req.params.id)){await c.query('ROLLBACK');return res.status(400).json({error:'Cliente inválido.'});}
+ const f=(await c.query(core.fichaSQL+' FOR UPDATE OF c',[req.params.id,empresa])).rows[0];
+ if(!f){await c.query('ROLLBACK');return res.status(404).json({error:'Cliente no disponible.'});}
+ if(f.encontrado||Number(f.historial)>0||f.localizador){await c.query('ROLLBACK');return res.status(409).json({error:core.proteccion(f)});}
+ const lat=normalizarNumero(req.body.latitud),lng=normalizarNumero(req.body.longitud),radio=normalizarNumero(req.body.radio_geocerca)||15;
+ if(!require('../services/comercial-clientes-control').valida(lat,lng)||radio<=0){await c.query('ROLLBACK');return res.status(400).json({error:'Coordenadas o radio inválidos.'});}
+ const result=await c.query('UPDATE public.clientes SET latitud=$3,longitud=$4,radio_geocerca=$5,updated_at=now() WHERE id=$1 AND sec_empresa_id=$2 RETURNING *',[f.id,empresa,lat,lng,radio]);
+ await c.query('COMMIT');res.json({mensaje:'Ubicación actualizada correctamente',cliente:result.rows[0]});
+ }catch(e){await c.query('ROLLBACK');console.error('ERROR ACTUALIZANDO UBICACIÓN:',e);res.status(500).json({error:'No se pudo guardar la ubicación.'});}finally{c.release();}
 });
 
 /*
@@ -5954,4 +5897,5 @@ router.put(
 );
 
 module.exports = router;
+
 

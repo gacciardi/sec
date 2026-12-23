@@ -31,6 +31,40 @@ module.exports=function(db,contexto,options={}){
  r.get('/revision',wrap(async(q,s)=>{const a=await actor(q);await preparar(db);s.set('Cache-Control','no-store').json(await estado(a,null,q.query));}));
  r.get('/revision/localidades/resumen',wrap(async(q,s)=>{const a=await actor(q);s.set('Cache-Control','no-store').json({cambios:await require('../services/clientes-localidades').resumen(db,a.empresa_publica_id)});}));
  r.post('/revision/localidades/normalizar',wrap(async(q,s)=>{const a=await actor(q);if(q.body?.confirmar!==true)throw fail('Confirmá la unificación de localidades.');s.set('Cache-Control','no-store').json(await require('../services/clientes-localidades').aplicar(db,a));}));
+ const protegido=f=>f.encontrado||Number(f.historial)>0||f.localizador;
+ async function fichaUbicar(c,a,id,bloquear=false){
+ if(!core.uuid(id))throw fail('Cliente inválido.');
+ const f=(await c.query(core.fichaSQL+(bloquear?' FOR UPDATE OF c':''),[id,a.empresa_publica_id])).rows[0];
+ if(!f)throw fail('Cliente no disponible en esta empresa.',404);return f;
+ }
+ r.get('/revision/ubicar/configuracion',wrap(async(q,s)=>{await actor(q);s.set('Cache-Control','no-store').json({api_key:env.GOOGLE_MAPS_BROWSER_API_KEY||null});}));
+ r.get('/revision/ubicar/:cliente',wrap(async(q,s)=>{
+ const a=await actor(q);await preparar(db);const f=await fichaUbicar(db,a,q.params.cliente);
+ s.set('Cache-Control','no-store').json({cliente:f,protegido:!!protegido(f),motivo:protegido(f)?core.proteccion(f):''});
+ }));
+ r.post('/revision/ubicar/:cliente/buscar',wrap(async(q,s)=>{
+ const a=await actor(q);await preparar(db);const f=await fichaUbicar(db,a,q.params.cliente);
+ if(protegido(f))throw fail(core.proteccion(f),409);
+ if(!f.direccion?.trim()||!f.localidad?.trim())throw fail('Completá dirección y localidad en Clientes antes de buscar.');
+ if(!key())throw fail('Falta habilitar Google Geocoding API.',503);
+ const params=new URLSearchParams({address:base.consultaDireccion(f),components:'country:AR',language:'es',key:key()});
+ let resp;try{resp=await fetcher('https://maps.googleapis.com/maps/api/geocode/json?'+params,{signal:AbortSignal.timeout(12000)});}catch{throw fail('Google no respondió. Podés volver a intentar.',503);}
+ if(!resp.ok)throw fail('Google Maps no está disponible. Volvé a intentar.',503);
+ const datos=await resp.json(),out=base.elegirResultado(datos,f);
+ if(out.estado!=='LOCALIZADO')throw fail(out.detalle);
+ const r=datos.results[0];s.set('Cache-Control','no-store').json({latitud:out.latitud,longitud:out.longitud,direccion:r.formatted_address,precision:r.geometry.location_type,detalle:out.detalle+' Verificá el pin antes de guardar. Las coordenadas todavía no se modificaron.'});
+ }));
+ r.put('/revision/ubicar/:cliente',wrap(async(q,s)=>{
+ const a=await actor(q);await preparar(db);const b=q.body||{};
+ if(!base.valida(b.latitud,b.longitud)||!Number.isFinite(Number(b.radio_geocerca))||Number(b.radio_geocerca)<=0)throw fail('Coordenadas o radio inválidos.');
+ await transaccion(a,async c=>{
+ const f=await fichaUbicar(c,a,q.params.cliente,true);
+ if(protegido(f))throw fail(core.proteccion(f),409);
+ if(!b.updated_at||String(f.updated_at)!==String(b.updated_at))throw fail('La ficha cambió. Actualizá la pantalla antes de guardar.',409);
+ await c.query("SELECT set_config('sec.geo_actor',$1,true),set_config('sec.geo_origen','SEC_CAMBIO',true)",[a.usuario_id]);
+ await c.query('UPDATE public.clientes SET latitud=$3,longitud=$4,radio_geocerca=$5,updated_at=now() WHERE id=$1 AND sec_empresa_id=$2',[f.id,a.empresa_publica_id,Number(b.latitud),Number(b.longitud),Number(b.radio_geocerca)]);
+ });s.json({ok:true,mensaje:'Ubicación guardada con historial. El cliente queda protegido de futuras correcciones.'});
+ }));
  r.get('/revision/:id',wrap(async(q,s)=>{const a=await actor(q);await preparar(db);s.set('Cache-Control','no-store').json(await estado(a,q.params.id,q.query));}));
  r.post('/revision',wrap(async(q,s)=>{
  const a=await actor(q),ruta=q.body?.ruta_id||null;if(ruta&&!core.uuid(ruta))throw fail('Elegí una ruta válida.');if(q.body?.confirmar!==true)throw fail('Confirmá el diagnóstico y el uso de Google.');
@@ -164,5 +198,6 @@ module.exports=function(db,contexto,options={}){
  if(!options.sinWorker){const t=setInterval(tick,1500);t.unref();}
  r.tick=tick;return r;
 };
+
 
 
