@@ -40,7 +40,8 @@ module.exports=function(db,contexto,options={}){
  r.get('/revision/ubicar/configuracion',wrap(async(q,s)=>{await actor(q);s.set('Cache-Control','no-store').json({api_key:env.GOOGLE_MAPS_BROWSER_API_KEY||null});}));
  r.get('/revision/ubicar/:cliente',wrap(async(q,s)=>{
  const a=await actor(q);await preparar(db);const f=await fichaUbicar(db,a,q.params.cliente);
- s.set('Cache-Control','no-store').json({cliente:f,protegido:!!protegido(f),motivo:protegido(f)?core.proteccion(f):''});
+ const ultima=f.encontrado?(await db.query("SELECT CASE WHEN hora_llegada IS NULL THEN to_char(fecha,'DD/MM/YYYY') ELSE to_char(hora_llegada AT TIME ZONE 'UTC' AT TIME ZONE 'America/Argentina/Buenos_Aires','DD/MM/YYYY HH24:MI') END AS fecha_hora FROM public.visitas WHERE cliente_id=$1 AND sec_empresa_id=$2 ORDER BY fecha DESC,hora_llegada DESC NULLS LAST,created_at DESC,id DESC LIMIT 1",[f.id,a.empresa_publica_id])).rows[0]||null:null;
+ s.set('Cache-Control','no-store').json({cliente:f,protegido:!!protegido(f),motivo:protegido(f)?core.proteccion(f):'',ultima_visita:ultima});
  }));
  r.post('/revision/ubicar/:cliente/buscar',wrap(async(q,s)=>{
  const a=await actor(q);await preparar(db);const f=await fichaUbicar(db,a,q.params.cliente);
