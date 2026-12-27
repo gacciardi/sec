@@ -32,6 +32,13 @@ module.exports=function(db,contexto,options={}){
  r.get('/revision/localidades/resumen',wrap(async(q,s)=>{const a=await actor(q);s.set('Cache-Control','no-store').json({cambios:await require('../services/clientes-localidades').resumen(db,a.empresa_publica_id)});}));
  r.post('/revision/localidades/normalizar',wrap(async(q,s)=>{const a=await actor(q);if(q.body?.confirmar!==true)throw fail('Confirmá la unificación de localidades.');s.set('Cache-Control','no-store').json(await require('../services/clientes-localidades').aplicar(db,a));}));
  const protegido=f=>f.encontrado||Number(f.historial)>0||f.localizador;
+ // Excepción exclusiva del formulario manual: nunca se aplica a procesos por lote.
+ function autorizarManual(f,b={},guardar=false){
+ if(b.correccion_manual!==true){if(protegido(f))throw fail(core.proteccion(f),409);return null;}
+ if(typeof b.motivo!=='string'||b.motivo.trim().length<5||b.motivo.trim().length>1000)throw fail('Escribí el motivo de la corrección manual (de 5 a 1000 caracteres).');
+ if(guardar&&b.confirmar!==true)throw fail('Confirmá la corrección manual excepcional.');
+ return b.motivo.trim();
+ }
  async function fichaUbicar(c,a,id,bloquear=false){
  if(!core.uuid(id))throw fail('Cliente inválido.');
  const f=(await c.query(core.fichaSQL+(bloquear?' FOR UPDATE OF c':''),[id,a.empresa_publica_id])).rows[0];
@@ -41,11 +48,12 @@ module.exports=function(db,contexto,options={}){
  r.get('/revision/ubicar/:cliente',wrap(async(q,s)=>{
  const a=await actor(q);await preparar(db);const f=await fichaUbicar(db,a,q.params.cliente);
  const ultima=f.encontrado?(await db.query("SELECT CASE WHEN hora_llegada IS NULL THEN to_char(fecha,'DD/MM/YYYY') ELSE to_char(hora_llegada AT TIME ZONE 'UTC' AT TIME ZONE 'America/Argentina/Buenos_Aires','DD/MM/YYYY HH24:MI') END AS fecha_hora FROM public.visitas WHERE cliente_id=$1 AND sec_empresa_id=$2 ORDER BY fecha DESC,hora_llegada DESC NULLS LAST,created_at DESC,id DESC LIMIT 1",[f.id,a.empresa_publica_id])).rows[0]||null:null;
- s.set('Cache-Control','no-store').json({cliente:f,protegido:!!protegido(f),motivo:protegido(f)?core.proteccion(f):'',ultima_visita:ultima});
+ const correcciones=(await db.query("SELECT motivo,autor_nombre,to_char(creado_en AT TIME ZONE 'America/Argentina/Buenos_Aires','DD/MM/YYYY HH24:MI') AS fecha_hora,antes,despues FROM public.comercial_geo_correcciones_manuales WHERE empresa_id=$1 AND cliente_id=$2 ORDER BY creado_en DESC,id DESC LIMIT 20",[a.empresa_publica_id,f.id])).rows;
+ s.set('Cache-Control','no-store').json({cliente:f,protegido:!!protegido(f),motivo:protegido(f)?core.proteccion(f):'',ultima_visita:ultima,puede_corregir_manualmente:true,correcciones_manuales:correcciones});
  }));
  r.post('/revision/ubicar/:cliente/buscar',wrap(async(q,s)=>{
  const a=await actor(q);await preparar(db);const f=await fichaUbicar(db,a,q.params.cliente);
- if(protegido(f))throw fail(core.proteccion(f),409);
+ autorizarManual(f,q.body);
  if(!f.direccion?.trim()||!f.localidad?.trim())throw fail('Completá dirección y localidad en Clientes antes de buscar.');
  if(!key())throw fail('Falta habilitar Google Geocoding API.',503);
  const params=new URLSearchParams({address:base.consultaDireccion(f),components:'country:AR',language:'es',key:key()});
@@ -60,11 +68,14 @@ module.exports=function(db,contexto,options={}){
  if(!base.valida(b.latitud,b.longitud)||!Number.isFinite(Number(b.radio_geocerca))||Number(b.radio_geocerca)<=0)throw fail('Coordenadas o radio inválidos.');
  await transaccion(a,async c=>{
  const f=await fichaUbicar(c,a,q.params.cliente,true);
- if(protegido(f))throw fail(core.proteccion(f),409);
+ const motivo=autorizarManual(f,b,true);
  if(!b.updated_at||String(f.updated_at)!==String(b.updated_at))throw fail('La ficha cambió. Actualizá la pantalla antes de guardar.',409);
  await c.query("SELECT set_config('sec.geo_actor',$1,true),set_config('sec.geo_origen','SEC_CAMBIO',true)",[a.usuario_id]);
  await c.query('UPDATE public.clientes SET latitud=$3,longitud=$4,radio_geocerca=$5,updated_at=now() WHERE id=$1 AND sec_empresa_id=$2',[f.id,a.empresa_publica_id,Number(b.latitud),Number(b.longitud),Number(b.radio_geocerca)]);
- });s.json({ok:true,mensaje:'Ubicación guardada con historial. El cliente queda protegido de futuras correcciones.'});
+ if(motivo){const antes={latitud:f.latitud,longitud:f.longitud,radio_geocerca:f.radio_geocerca},despues={latitud:Number(b.latitud),longitud:Number(b.longitud),radio_geocerca:Number(b.radio_geocerca)};
+ await c.query(`INSERT INTO public.comercial_geo_correcciones_manuales(id,empresa_id,cliente_id,actor_id,autor_nombre,motivo,proteccion_anterior,antes,despues) VALUES($1,$2,$3,$4,coalesce((SELECT nullif(concat_ws(' ',to_jsonb(u)->>'nombre',to_jsonb(u)->>'apellido'),'') FROM public.usuarios u WHERE u.id=$4),$4::text),$5,$6,$7::jsonb,$8::jsonb)`,[crypto.randomUUID(),a.empresa_publica_id,f.id,a.usuario_id,motivo,core.proteccion(f)||'',JSON.stringify(antes),JSON.stringify(despues)]);
+ }
+ });s.json({ok:true,mensaje:'Ubicación guardada con historial. El cliente queda protegido de futuras correcciones automáticas.'});
  }));
  r.get('/revision/:id',wrap(async(q,s)=>{const a=await actor(q);await preparar(db);s.set('Cache-Control','no-store').json(await estado(a,q.params.id,q.query));}));
  r.post('/revision',wrap(async(q,s)=>{
@@ -199,6 +210,8 @@ module.exports=function(db,contexto,options={}){
  if(!options.sinWorker){const t=setInterval(tick,1500);t.unref();}
  r.tick=tick;return r;
 };
+
+
 
 
 

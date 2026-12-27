@@ -19,6 +19,11 @@ module.exports=async function preparar(db){
  CREATE INDEX IF NOT EXISTS comercial_geo_historial_cliente ON public.clientes_coordenadas_historial(cliente_id);
  CREATE INDEX IF NOT EXISTS comercial_geo_visitas_cliente ON public.visitas(cliente_id);
  CREATE INDEX IF NOT EXISTS comercial_geo_localizador_cliente ON public.localizaciones_clientes(cliente_id);`);
+ await c.query(`CREATE TABLE IF NOT EXISTS public.comercial_geo_correcciones_manuales (
+ id uuid PRIMARY KEY,empresa_id uuid NOT NULL REFERENCES public.empresas(id),cliente_id uuid NOT NULL REFERENCES public.clientes(id),
+ actor_id uuid NOT NULL REFERENCES public.usuarios(id),autor_nombre text NOT NULL,motivo text NOT NULL CHECK(char_length(motivo) BETWEEN 5 AND 1000),
+ proteccion_anterior text NOT NULL,antes jsonb NOT NULL,despues jsonb NOT NULL,creado_en timestamptz NOT NULL DEFAULT now());
+ CREATE INDEX IF NOT EXISTS comercial_geo_correcciones_cliente ON public.comercial_geo_correcciones_manuales(empresa_id,cliente_id,creado_en DESC);`);
  // Registra también los cambios de la ficha web que antes no dejaban historial.
  // El origen de lote se establece solamente dentro de la transacción que lo aplica.
  await c.query(`CREATE OR REPLACE FUNCTION public.sec_geo_auditar_cambio() RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog,public AS $$
@@ -39,4 +44,6 @@ module.exports=async function preparar(db){
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
  })().catch(e=>{listo=null;throw e;});return listo;
 };
+
+
 
