@@ -1404,8 +1404,8 @@ router.get(
             fecha_hora
           FROM gps_logs
           WHERE vendedor_id = $1
-            AND fecha_hora >= CURRENT_DATE
-            AND fecha_hora < CURRENT_DATE + 1
+            AND fecha_hora >= CURRENT_DATE::timestamp
+            AND fecha_hora < (CURRENT_DATE + 1)::timestamp
 
             AND latitud IS NOT NULL
             AND longitud IS NOT NULL
