@@ -1404,8 +1404,8 @@ router.get(
             fecha_hora
           FROM gps_logs
           WHERE vendedor_id = $1
-            AND DATE(fecha_hora) =
-              CURRENT_DATE
+            AND fecha_hora >= CURRENT_DATE
+            AND fecha_hora < CURRENT_DATE + 1
 
             AND latitud IS NOT NULL
             AND longitud IS NOT NULL
@@ -2221,4 +2221,3 @@ module.exports = router;
 
 // Lecturas compartidas para recuperación auditada; no abre ni cierra visitas en vivo.
 module.exports.recuperacionGPS={obtenerClientesAsignados,obtenerTodosClientesAsignados};
-
