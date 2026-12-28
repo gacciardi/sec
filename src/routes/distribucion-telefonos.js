@@ -11,6 +11,11 @@ module.exports=function(db){
  async function catalogo(c,empresa){await iniciar();return (await c.query(`SELECT c.id,dc.codigo,c.nombre,c.direccion,c.localidad,c.activo,t.telefono AS telefono_actual FROM distribucion.clientes dc JOIN public.clientes c ON c.id=dc.cliente_id LEFT JOIN distribucion.telefonos_clientes t ON t.empresa_id=dc.empresa_id AND t.cliente_id=dc.cliente_id WHERE dc.empresa_id=$1 AND c.deleted_at IS NULL ORDER BY c.nombre,c.id`,[empresa])).rows;}
  router.get('/telefonos-clientes/catalogo',wrap(async(req,res)=>res.json(await catalogo(db,req.actor.empresa_id))));
  router.get('/telefonos-clientes',wrap(async(req,res)=>{await iniciar();const buscar=String(req.query.buscar||'').trim().slice(0,150),offset=Math.max(0,parseInt(req.query.offset,10)||0);const where=`FROM distribucion.telefonos_clientes t JOIN distribucion.clientes dc ON dc.empresa_id=t.empresa_id AND dc.cliente_id=t.cliente_id JOIN public.clientes c ON c.id=t.cliente_id WHERE t.empresa_id=$1 AND c.deleted_at IS NULL AND ($2='' OR c.nombre ILIKE '%'||$2||'%' OR dc.codigo ILIKE '%'||$2||'%' OR t.telefono ILIKE '%'||$2||'%')`;const total=await db.query('SELECT count(*)::int AS total '+where,[req.actor.empresa_id,buscar]);const r=await db.query('SELECT dc.codigo,c.nombre,c.direccion,t.telefono,t.actualizado_en '+where+' ORDER BY c.nombre,c.id LIMIT 50 OFFSET $3',[req.actor.empresa_id,buscar,offset]);res.json({filas:r.rows,total:total.rows[0].total});}));
+ router.get('/telefonos-clientes/revision-pendiente',wrap(async(req,res)=>{
+  await iniciar();const i=(await db.query('SELECT id,filas,expira,confirmada_en,expira>now() AS vigente FROM distribucion.telefonos_importaciones WHERE empresa_id=$1 AND actor_id=$2 ORDER BY expira DESC,id DESC LIMIT 1',[req.actor.empresa_id,req.actor.id])).rows[0];
+  if(!i||i.confirmada_en||!i.vigente)return res.json({pendiente:false});
+  res.json({pendiente:true,id:i.id,filas:i.filas,clientes:await catalogo(db,req.actor.empresa_id),expira:i.expira});
+ }));
  router.post('/telefonos-clientes/revisar',upload.single('archivo'),wrap(async(req,res)=>{
   if(!req.file||!req.file.originalname.toLowerCase().endsWith('.xlsx'))throw error('Seleccioná un archivo Excel .xlsx con Nombre y Telefono');
   let libro;try{libro=new ExcelJS.Workbook();await libro.xlsx.load(req.file.buffer);}catch{throw error('No se pudo leer el Excel');}
@@ -34,5 +39,7 @@ module.exports=function(db){
  return router;
 };
 module.exports.normalizar=normalizar;module.exports.telefono=telefono;module.exports.preparar=preparar;
+
+
 
 
