@@ -1,3 +1,4 @@
+const validezVisitasSEC=require('../services/visitas-validez');
 const agendaExcepcionalSEC=require('../services/sec-agenda-excepcional');
 const rotacionVisitaSEC=require('../services/clientes-rotacion');
 ﻿const express = require("express");
@@ -5,6 +6,7 @@ const db = agendaExcepcionalSEC.optimizar(require("../config/database"));
 
 const {clasificar:estadoSeguimiento}=require('../services/dashboard-estado-gps');
 const router = express.Router();
+router.use(validezVisitasSEC.middleware(db));
 router.use(agendaExcepcionalSEC.middleware(db));
 
 const DIA_SQL = (fecha) => `
@@ -206,7 +208,7 @@ router.get("/vendedores", async (req, res) => {
         SELECT
           vi.vendedor_id,
           COUNT(DISTINCT vi.cliente_id) AS visitados
-        FROM visitas vi
+        FROM public.sec_visitas_validas vi
         INNER JOIN clientes_dia cd
           ON cd.vendedor_id = vi.vendedor_id
          AND cd.cliente_id = vi.cliente_id
@@ -489,7 +491,7 @@ router.get("/alertas-operativas", async (req, res) => {
         SELECT
           vi.vendedor_id,
           COUNT(DISTINCT vi.cliente_id) AS visitados
-        FROM visitas vi
+        FROM public.sec_visitas_validas vi
         INNER JOIN clientes_dia cd
           ON cd.vendedor_id = vi.vendedor_id
          AND cd.cliente_id = vi.cliente_id
@@ -962,6 +964,10 @@ router.get("/vendedores/:id", async (req, res) => {
       `
       SELECT
         v.id,
+        v.visita_valida,
+        v.estado_visita,
+        v.minimo_configurado_segundos,
+        v.permanencia_computable_segundos,
         c.id AS cliente_id,
         c.codigo_cliente,
         c.nombre AS cliente,
@@ -1000,7 +1006,7 @@ router.get("/vendedores/:id", async (req, res) => {
           v.longitud_llegada,
           c.longitud
         ) AS longitud_llegada
-      FROM visitas v
+      FROM public.sec_visitas_clasificadas v
       LEFT JOIN clientes c
         ON c.id = v.cliente_id
       WHERE v.vendedor_id = $1
@@ -1012,7 +1018,7 @@ router.get("/vendedores/:id", async (req, res) => {
 
     const visitadosIds = new Set(
       visitasResult.rows
-        .filter(v => v.cliente_id)
+        .filter(v => v.cliente_id && v.visita_valida === true)
         .map(v => String(v.cliente_id))
     );
 

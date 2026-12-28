@@ -1,7 +1,9 @@
+const validezVisitasSEC=require('../services/visitas-validez');
 const express = require("express");
 const db = require("../config/database");
 
 const router = express.Router();
+router.use(validezVisitasSEC.middleware(db));
 
 /*
 =================================
@@ -93,6 +95,10 @@ router.get("/", async (req, res) => {
       `
       SELECT
         v.fecha,
+        BOOL_OR(v.visita_valida) AS visita_valida,
+        CASE WHEN BOOL_OR(v.visita_valida) THEN 'VISITA_VALIDA' ELSE 'PASO_DETECTADO' END AS estado_visita,
+        MAX(v.minimo_configurado_segundos) AS minimo_configurado_segundos,
+        MAX(v.permanencia_computable_segundos) AS permanencia_maxima_segundos,
 
         c.id AS cliente_id,
         c.codigo_cliente,
@@ -183,7 +189,7 @@ router.get("/", async (req, res) => {
           v.hora_salida IS NULL
         ) AS visita_abierta
 
-      FROM visitas v
+      FROM public.sec_visitas_clasificadas v
 
       LEFT JOIN clientes c
         ON c.id = v.cliente_id
@@ -340,7 +346,7 @@ router.get("/resumen", async (req, res) => {
 
         COUNT(
           DISTINCT v.cliente_id
-        ) AS clientes_visitados,
+        ) FILTER(WHERE v.visita_valida) AS clientes_visitados,
 
         COUNT(*) AS registros,
 
@@ -416,7 +422,7 @@ router.get("/resumen", async (req, res) => {
           DISTINCT v.fecha
         ) AS dias_con_actividad
 
-      FROM visitas v
+      FROM public.sec_visitas_clasificadas v
 
       INNER JOIN usuarios u
         ON u.id = v.vendedor_id
@@ -490,6 +496,7 @@ router.get(
         `
         SELECT
           v.id AS visita_id,
+          v.visita_valida,v.estado_visita,v.minimo_configurado_segundos,v.permanencia_computable_segundos,
           v.fecha,
 
           c.id AS cliente_id,
@@ -540,7 +547,7 @@ router.get(
           v.latitud_salida,
           v.longitud_salida
 
-        FROM visitas v
+        FROM public.sec_visitas_clasificadas v
 
         LEFT JOIN clientes c
           ON c.id = v.cliente_id

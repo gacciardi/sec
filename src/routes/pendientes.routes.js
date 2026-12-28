@@ -1,8 +1,10 @@
+const validezVisitasSEC=require('../services/visitas-validez');
 const agendaExcepcionalSEC=require('../services/sec-agenda-excepcional');
 const express = require("express");
 const db = agendaExcepcionalSEC.optimizar(require("../config/database"));
 
 const router = express.Router();
+router.use(validezVisitasSEC.middleware(db));
 router.use(agendaExcepcionalSEC.middleware(db));
 
 router.get("/hoy", async (req, res) => {
@@ -24,7 +26,7 @@ router.get("/hoy", async (req, res) => {
       AND c.activo = true
       AND c.id NOT IN (
         SELECT DISTINCT cliente_id
-        FROM visitas
+        FROM public.sec_visitas_validas
         WHERE fecha = CURRENT_DATE
       )
       AND (

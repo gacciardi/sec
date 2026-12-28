@@ -1,3 +1,4 @@
+const validezVisitasSEC=require('../services/visitas-validez');
 const agendaExcepcionalSEC=require('../services/sec-agenda-excepcional');
 const rotacionVisitaSEC=require('../services/clientes-rotacion');
 ﻿const express = require("express");
@@ -5,6 +6,7 @@ const db = agendaExcepcionalSEC.optimizar(require("../config/database"));
 const ExcelJS = require("exceljs");
 
 const router = express.Router();
+router.use(validezVisitasSEC.middleware(db));
 router.use(agendaExcepcionalSEC.middleware(db));
 
 /*
@@ -898,7 +900,7 @@ router.get(
                   ),
                   ', '
                 ) AS vendedores_visita
-              FROM visitas v
+              FROM public.sec_visitas_validas v
               LEFT JOIN usuarios uv
                 ON uv.id = v.vendedor_id
               CROSS JOIN parametros p
@@ -1297,7 +1299,7 @@ router.get(
               )
                 AS vendedores_visita
 
-            FROM visitas v
+            FROM public.sec_visitas_validas v
 
             LEFT JOIN usuarios
               usuario_visita
@@ -1876,7 +1878,7 @@ router.get(
                 END
               ) ORDER BY v.hora_llegada
             ) AS detalle_visitas
-          FROM visitas v
+          FROM public.sec_visitas_validas v
           CROSS JOIN parametros par
           WHERE v.vendedor_id = $1
             AND v.fecha = par.fecha_consulta
@@ -5897,5 +5899,3 @@ router.put(
 );
 
 module.exports = router;
-
-
