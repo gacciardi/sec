@@ -33,8 +33,62 @@ async function preparar(db){if(!listos.has(db))listos.set(db,(async()=>{
  await (db.sinEmpresa?db.sinEmpresa(run):run());
 })().catch(e=>{listos.delete(db);throw e;}));return listos.get(db);}
 const adaptados=new WeakMap();
-function sinExcepciones(sql){const inicio='public.sec_fecha_agenda_comercial(';let out='',pos=0;while(true){const a=sql.indexOf(inicio,pos);if(a<0)return out+sql.slice(pos);let i=a+inicio.length,depth=1,coma=-1;for(;i<sql.length&&depth;i++){if(sql[i]==='(')depth++;else if(sql[i]===')')depth--;else if(sql[i]===','&&depth===1&&coma<0)coma=i;}if(depth||coma<0)throw Error('Fecha de agenda inválida');out+=sql.slice(pos,a)+'('+sql.slice(a+inicio.length,coma)+')::date';pos=i;}}
-function optimizar(base){if(adaptados.has(base))return adaptados.get(base);const query=async(sql,...args)=>{if(typeof sql!=='string'||!/^\s*(SELECT|WITH)\b/i.test(sql)||!sql.includes('public.sec_fecha_agenda_comercial('))return base.query(sql,...args);const r=await base.query("SELECT EXISTS(SELECT 1 FROM public.sec_agenda_excepciones WHERE activo AND (nullif(current_setting('sec.empresa_id',true),'') IS NULL OR empresa_id=public.sec_empresa_datos_actual())) AS activa");return base.query(r.rows[0]?.activa?sql:sinExcepciones(sql),...args);};const proxy=new Proxy(base,{get(target,key){if(key==='query')return query;const value=target[key];return typeof value==='function'?value.bind(target):value;}});adaptados.set(base,proxy);return proxy;}
+// Resolve the small exception calendar once per SELECT, never once per client.
+// No cache: a newly programmed/cancelled exception is visible on the next request.
+function reemplazarFechas(sql,transformar){
+ const inicio='public.sec_fecha_agenda_comercial(';let out='',pos=0;
+ while(true){
+  const a=sql.indexOf(inicio,pos);if(a<0)return out+sql.slice(pos);
+  let i=a+inicio.length,depth=1,start=i,quote=null;const args=[];
+  for(;i<sql.length&&depth;i++){
+   const ch=sql[i];
+   if(quote){if(ch===quote){if(sql[i+1]===quote)i++;else quote=null;}continue;}
+   if(ch==="'"||ch==='"'){quote=ch;continue;}
+   if(ch==='(')depth++;else if(ch===')'){depth--;if(!depth)args.push(sql.slice(start,i));}
+   else if(ch===','&&depth===1){args.push(sql.slice(start,i));start=i+1;}
+  }
+  if(depth||args.length!==3)throw Error('Fecha de agenda inválida');
+  out+=sql.slice(pos,a)+transformar(...args);pos=i;
+ }
+}
+function sinExcepciones(sql){return reemplazarFechas(sql,dia=>'('+dia+')::date');}
+const uuidSql=x=>{if(!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(x))throw Error('Identificador de agenda inválido');return "'"+x+"'::uuid";};
+const diaSql=x=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(x))throw Error('Fecha de agenda inválida');return "DATE '"+x+"'";};
+function compilarFechas(sql,{contexto,legado,excepciones,usuarios}){
+ if(!excepciones.length)return sinExcepciones(sql);
+ // A route using the same date as its company adds no override. Removing it
+ // avoids repeating correlated replacement-route lookups in the query plan.
+ excepciones=excepciones.filter(x=>x.alcance!=='RUTA'||!excepciones.some(g=>g.alcance==='EMPRESA'&&g.empresa_id===x.empresa_id&&g.fecha_operativa===x.fecha_operativa&&g.fecha_agenda===x.fecha_agenda));
+ const grupos=new Map();
+ for(const u of usuarios||[]){if(!u.empresa_id||u.empresa_id===legado)continue;if(!grupos.has(u.empresa_id))grupos.set(u.empresa_id,[]);grupos.get(u.empresa_id).push(uuidSql(u.id));}
+ return reemplazarFechas(sql,(dia,vendedor,ruta)=>{
+  const empresa=contexto?uuidSql(contexto):grupos.size?'(CASE '+[...grupos].map(([e,ids])=>'WHEN ('+vendedor+')::uuid IN ('+ids.join(',')+') THEN '+uuidSql(e)).join(' ')+' ELSE '+uuidSql(legado)+' END)':uuidSql(legado);
+  const ramas=excepciones.map(x=>{
+   let cond='('+dia+')::date='+diaSql(x.fecha_operativa)+' AND '+empresa+'='+uuidSql(x.empresa_id);
+   if(x.alcance==='VENDEDOR')cond+=' AND ('+vendedor+')::uuid='+uuidSql(x.objetivo_id);
+   else if(x.alcance==='RUTA')cond+=' AND ('+ruta+')::uuid='+uuidSql(x.objetivo_id);
+   else if(x.alcance!=='EMPRESA')throw Error('Alcance de agenda inválido');
+   return 'WHEN '+cond+' THEN '+diaSql(x.fecha_agenda);
+  });
+  return '(CASE '+ramas.join(' ')+' ELSE ('+dia+')::date END)';
+ });
+}
+function optimizar(base){
+ if(adaptados.has(base))return adaptados.get(base);
+ const query=async(sql,...args)=>{
+  if(typeof sql!=='string'||!/^\s*(SELECT|WITH)\b/i.test(sql)||!sql.includes('public.sec_fecha_agenda_comercial('))return base.query(sql,...args);
+  const r=await base.query(`SELECT nullif(current_setting('sec.empresa_id',true),'') AS contexto,public.sec_empresa_datos_actual()::text AS legado,
+   coalesce((SELECT jsonb_agg(j ORDER BY prioridad,creado DESC,id) FROM (
+    SELECT empresa_id::text,to_char(fecha_operativa,'YYYY-MM-DD') AS fecha_operativa,to_char(fecha_agenda,'YYYY-MM-DD') AS fecha_agenda,alcance,objetivo_id::text,
+    CASE alcance WHEN 'VENDEDOR' THEN 0 WHEN 'RUTA' THEN 1 ELSE 2 END AS prioridad,creado,id::text
+    FROM public.sec_agenda_excepciones WHERE activo AND (nullif(current_setting('sec.empresa_id',true),'') IS NULL OR empresa_id=public.sec_empresa_datos_actual())
+   ) j),'[]'::jsonb) AS excepciones,
+   CASE WHEN nullif(current_setting('sec.empresa_id',true),'') IS NULL THEN coalesce((SELECT jsonb_agg(jsonb_build_object('id',id::text,'empresa_id',empresa_id::text)) FROM public.usuarios WHERE empresa_id IS NOT NULL),'[]'::jsonb) ELSE '[]'::jsonb END AS usuarios`);
+  return base.query(compilarFechas(sql,r.rows[0]),...args);
+ };
+ const proxy=new Proxy(base,{get(target,key){if(key==='query')return query;const value=target[key];return typeof value==='function'?value.bind(target):value;}});adaptados.set(base,proxy);return proxy;
+}
+
 function middleware(db){return async(q,s,n)=>{try{await preparar(db);n();}catch(e){n(e);}};}
 function fechaSql(dia,vendedor,ruta){return 'public.sec_fecha_agenda_comercial(('+dia+')::date,('+vendedor+')::uuid,('+ruta+')::uuid)';}
 const fail=(m,status=400)=>Object.assign(Error(m),{status});
@@ -50,4 +104,4 @@ function validar(b,hoy){
  return {fecha_operativa:op,fecha_agenda:agenda,alcance,objetivo_id:objetivo,motivo};
 }
 async function objetivo(db,e,b){if(b.alcance==='EMPRESA')return 'Toda la empresa';const tabla=b.alcance==='RUTA'?'rutas':'usuarios',where=b.alcance==='RUTA'?'sec_empresa_id=$2 AND activo':'empresa_id=$2 AND activo AND deleted_at IS NULL AND upper(rol) IN(\'VENDEDOR\',\'TRADE_MARKETING\')',nombre=b.alcance==='RUTA'?'nombre':"trim(coalesce(nombre,'')||' '||coalesce(apellido,''))";const r=await db.query('SELECT '+nombre+' AS nombre FROM public.'+tabla+' WHERE id=$1 AND '+where,[b.objetivo_id,e]);if(r.rowCount!==1)throw fail('La ruta o el vendedor no pertenece a esta empresa activa.',403);return r.rows[0].nombre;}
-module.exports={SQL,preparar,optimizar,sinExcepciones,middleware,fechaSql,fecha,validar,objetivo,fail,uuid:()=>crypto.randomUUID()};
+module.exports={SQL,preparar,optimizar,sinExcepciones,compilarFechas,middleware,fechaSql,fecha,validar,objetivo,fail,uuid:()=>crypto.randomUUID()};
