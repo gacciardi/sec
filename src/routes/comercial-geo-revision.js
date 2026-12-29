@@ -35,6 +35,8 @@ module.exports=function(db,contexto,options={}){
  // Excepción exclusiva del formulario manual: nunca se aplica a procesos por lote.
  function autorizarManual(f,b={},guardar=false){
  if(b.correccion_manual!==true){if(protegido(f))throw fail(core.proteccion(f),409);return null;}
+ // Consultar Maps no cambia la ubicación; el motivo es obligatorio al guardar.
+ if(!guardar)return null;
  if(typeof b.motivo!=='string'||b.motivo.trim().length<5||b.motivo.trim().length>1000)throw fail('Escribí el motivo de la corrección manual (de 5 a 1000 caracteres).');
  if(guardar&&b.confirmar!==true)throw fail('Confirmá la corrección manual excepcional.');
  return b.motivo.trim();
