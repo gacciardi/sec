@@ -2,7 +2,7 @@
 const crypto=require('node:crypto'),S=require('../services/safe-logistica'),R=require('../services/safe-reparaciones');
 module.exports=function(db){const r=require('express').Router(),wrap=f=>(q,s,n)=>Promise.resolve().then(()=>f(q,s)).catch(e=>n(e.code==='23505'?S.fail('Ya existe una tarifa con ese código.',409):e)),eid=q=>q.safe.id,aid=q=>q.safe.actor.usuario_id||q.safe.actor.id,admin=q=>{if(q.safe.actor.rol!=='ADMIN')throw S.fail('Solo administración puede modificar precios y avisos',403);};
  r.use(async(q,s,n)=>{try{if(!['WAREHOUSE','TALLER'].includes(q.safe.area)||q.safe.codigo.toLowerCase()!=='safe')throw S.fail('Las reparaciones PDI corresponden al Taller de Safe',403);await require('../services/safe-precios').preparar(db);s.set('Cache-Control','no-store');n();}catch(e){n(e);}});
- r.get('/',wrap(async(q,s)=>{const rows=(await db.query('SELECT r.*,i.nombre AS cliente FROM safe_logistica.reparaciones r LEFT JOIN safe_logistica.pdi_unidades pu ON pu.empresa_id=r.empresa_id AND pu.unidad_id=r.unidad_id LEFT JOIN safe_logistica.pdi_importadores i ON i.empresa_id=pu.empresa_id AND i.id=pu.importador_id WHERE r.empresa_id=$1 ORDER BY r.creado DESC LIMIT 1000',[eid(q)])).rows;s.json({ordenes:rows.map(x=>({...x,totales:R.totales(x.lineas)})),admin:q.safe.actor.rol==='ADMIN',canales:R.disponibilidad()});}));
+ r.get('/',wrap(async(q,s)=>{const rows=(await db.query('SELECT r.*,i.nombre AS cliente FROM safe_logistica.reparaciones r LEFT JOIN safe_logistica.pdi_unidades pu ON pu.empresa_id=r.empresa_id AND pu.unidad_id=r.unidad_id LEFT JOIN safe_logistica.pdi_importadores i ON i.empresa_id=pu.empresa_id AND i.id=pu.importador_id WHERE r.empresa_id=$1 ORDER BY r.creado DESC LIMIT 1000',[eid(q)])).rows;const resumen=(await db.query(require('../services/safe-reparaciones-seguimiento').RESUMEN_SQL,[eid(q)])).rows[0];s.json({resumen,limite:1000,ordenes:rows.map(x=>({...x,totales:R.totales(x.lineas)})),admin:q.safe.actor.rol==='ADMIN',canales:R.disponibilidad()});}));
  r.get('/tarifas',wrap(async(q,s)=>s.json(await require('../services/safe-precios').vigentes(db,eid(q)))));
  r.post('/tarifas',wrap(async(q,s)=>{admin(q);s.status(201).json(await require('../services/safe-precios').guardar(db,eid(q),aid(q),q.body||{}));}));
  r.put('/tarifas/:id',wrap(async(q,s)=>{admin(q);s.json(await require('../services/safe-precios').guardar(db,eid(q),aid(q),q.body||{},q.params.id));}));
@@ -13,4 +13,5 @@ module.exports=function(db){const r=require('express').Router(),wrap=f=>(q,s,n)=
  r.put('/:id',wrap(async(q,s)=>s.json(await R.presentar(db,eid(q),await R.guardar(db,eid(q),aid(q),q.params.id,q.body||{},q.safe.actor.rol==='ADMIN')))));
  return r;
 };
+
 
