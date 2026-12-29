@@ -104,8 +104,10 @@ app.get("/canales", async (req, res) => {
 
 app.use("/frecuencias", frecuenciasRoutes);
 app.use("/clientes", clientesRoutes);
+app.use("/visitas/confirmacion", require("./services/visitas-confirmaciones").router(db));
 app.use("/visitas", visitasRoutes);
 app.use("/gps-logs", require("./routes/distribucion-gps-apk")(require("./config/database")));
+app.use("/gps-logs", require("./services/visitas-confirmaciones").avisar(db));
 app.use("/gps-logs", gpsLogsRoutes);
 app.use("/alertas", alertasRoutes);
 app.use("/clientes/importar-excel", clientesImportRoutes);
@@ -148,5 +150,6 @@ app.listen(PORT, () => {
     }
   }, 5 * 60 * 1000);
 });
+
 
 

@@ -50,9 +50,9 @@ router.get("/hoy", async (req, res) => {
       ),
 
       visitas_hoy AS (
-        SELECT DISTINCT cliente_id
-        FROM public.sec_visitas_validas
-        WHERE fecha = CURRENT_DATE
+        SELECT cliente_id,bool_or(estado_visita='CERRADO') AND NOT bool_or(visita_valida) AS cerrado
+        FROM public.sec_visitas_gestionadas
+        WHERE fecha = CURRENT_DATE GROUP BY cliente_id
       )
 
       SELECT
@@ -63,7 +63,8 @@ router.get("/hoy", async (req, res) => {
           FROM clientes_programados cp
           INNER JOIN visitas_hoy vh
             ON vh.cliente_id = cp.id
-        ) AS visitados
+        ) AS visitados,
+        (SELECT COUNT(*) FROM clientes_programados cp JOIN visitas_hoy vh ON vh.cliente_id=cp.id WHERE vh.cerrado) AS cerrados
     `);
 
     const datos = result.rows[0];
@@ -80,6 +81,9 @@ router.get("/hoy", async (req, res) => {
       fecha: datos.fecha,
       programados,
       visitados,
+      gestionados: visitados,
+      atendidos: visitados-Number(datos.cerrados||0),
+      cerrados: Number(datos.cerrados||0),
       pendientes,
       cobertura
     });
@@ -95,3 +99,4 @@ router.get("/hoy", async (req, res) => {
 });
 
 module.exports = router;
+

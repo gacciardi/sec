@@ -3,8 +3,10 @@
 const DEFINICION=`
 CREATE OR REPLACE VIEW public.sec_visitas_clasificadas WITH (security_invoker=true) AS
 SELECT d.*,
- (d.minimo_configurado_segundos>0 AND d.permanencia_acumulada_segundos>=d.minimo_configurado_segundos) IS TRUE AS visita_valida,
- CASE WHEN d.minimo_configurado_segundos>0 AND d.permanencia_acumulada_segundos>=d.minimo_configurado_segundos THEN 'VISITA_VALIDA' ELSE 'PASO_DETECTADO' END::text AS estado_visita
+ (cf.resultado='ATENDIDO' OR (cf.resultado IS NULL AND d.minimo_configurado_segundos>0 AND d.permanencia_acumulada_segundos>=d.minimo_configurado_segundos)) IS TRUE AS visita_valida,
+ CASE WHEN cf.resultado='CERRADO' THEN 'CERRADO' WHEN cf.resultado='ATENDIDO' OR (d.minimo_configurado_segundos>0 AND d.permanencia_acumulada_segundos>=d.minimo_configurado_segundos) THEN 'VISITA_VALIDA' ELSE 'PASO_DETECTADO' END::text AS estado_visita,
+ cf.resultado AS resultado_confirmado,cf.registrado AS confirmado_en,cf.actor_nombre AS confirmado_por,
+ (cf.resultado IS NOT NULL OR (d.minimo_configurado_segundos>0 AND d.permanencia_acumulada_segundos>=d.minimo_configurado_segundos)) IS TRUE AS gestionada
 FROM (
  SELECT b.*,SUM(b.permanencia_computable_segundos) OVER(PARTITION BY b.sec_empresa_id,b.vendedor_id,b.cliente_id,b.fecha ORDER BY b.hora_llegada,b.id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS permanencia_acumulada_segundos
  FROM (
@@ -25,9 +27,13 @@ FROM (
   ORDER BY g.fecha_hora DESC LIMIT 1
  ) g ON true
 ) b
-) d;
+) d LEFT JOIN LATERAL (
+ SELECT resultado,registrado,actor_nombre FROM public.sec_visitas_confirmaciones cf
+ WHERE cf.sec_empresa_id=d.sec_empresa_id AND cf.vendedor_id=d.vendedor_id AND cf.cliente_id=d.cliente_id AND cf.fecha=d.fecha ORDER BY cf.id DESC LIMIT 1
+) cf ON true;
 CREATE OR REPLACE VIEW public.sec_visitas_validas WITH (security_invoker=true) AS
 SELECT * FROM public.sec_visitas_clasificadas WHERE visita_valida;
+CREATE OR REPLACE VIEW public.sec_visitas_gestionadas WITH (security_invoker=true) AS SELECT * FROM public.sec_visitas_clasificadas WHERE gestionada;
 `;
 let listo;
 async function ajustarMinimos(db){
@@ -41,10 +47,11 @@ async function ajustarMinimos(db){
 }
 async function preparar(db){
  if(!listo)listo=(async()=>{
-  const run=async()=>{const c=await db.connect();try{await c.query('BEGIN');await c.query("SET LOCAL lock_timeout='5s';SET LOCAL statement_timeout='30s'");await c.query('SELECT pg_advisory_xact_lock(734918299)');await ajustarMinimos(c);await c.query(DEFINICION);await c.query('COMMIT');}catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}};
+  const run=async()=>{const c=await db.connect();try{await c.query('BEGIN');await c.query("SET LOCAL lock_timeout='5s';SET LOCAL statement_timeout='30s'");await c.query('SELECT pg_advisory_xact_lock(734918299)');await ajustarMinimos(c);await require('./visitas-confirmaciones').preparar(c);await c.query(DEFINICION);await c.query('COMMIT');}catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}};
   await (db.sinEmpresa?db.sinEmpresa(run):run());
  })().catch(e=>{listo=null;throw e;});
  return listo;
 }
 function middleware(db){return async(q,s,n)=>{try{await preparar(db);n();}catch(e){n(e);}};}
 module.exports={DEFINICION,ajustarMinimos,preparar,middleware};
+

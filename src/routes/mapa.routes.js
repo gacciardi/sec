@@ -33,6 +33,7 @@ WITH rutas_agenda_sec AS MATERIALIZED (
         fr.nombre AS frecuencia,
         CASE
           WHEN v.visita_valida THEN 'VISITADO'
+          WHEN v.cerrado THEN 'CERRADO'
           WHEN v.cliente_id IS NOT NULL THEN 'PASO_DETECTADO'
           WHEN (
             (EXTRACT(ISODOW FROM c.fecha_agenda_sec)=1 AND fr.lunes=true)
@@ -48,7 +49,7 @@ WITH rutas_agenda_sec AS MATERIALIZED (
       LEFT JOIN canales ca ON ca.id = c.canal_id
       LEFT JOIN frecuencias fr ON fr.id = c.frecuencia_id
       LEFT JOIN (
-        SELECT cliente_id,BOOL_OR(visita_valida) AS visita_valida
+        SELECT cliente_id,BOOL_OR(visita_valida) AS visita_valida,BOOL_OR(estado_visita='CERRADO') AS cerrado
         FROM public.sec_visitas_clasificadas
         WHERE fecha = CURRENT_DATE GROUP BY cliente_id
       ) v ON v.cliente_id = c.id
@@ -69,3 +70,4 @@ WITH rutas_agenda_sec AS MATERIALIZED (
 });
 
 module.exports = router;
+

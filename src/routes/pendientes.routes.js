@@ -37,7 +37,7 @@ WITH rutas_agenda_sec AS MATERIALIZED (
       AND c.activo = true
       AND c.id NOT IN (
         SELECT DISTINCT cliente_id
-        FROM public.sec_visitas_validas
+        FROM public.sec_visitas_gestionadas
         WHERE fecha = CURRENT_DATE
       )
       AND (
@@ -62,3 +62,4 @@ WITH rutas_agenda_sec AS MATERIALIZED (
 });
 
 module.exports = router;
+

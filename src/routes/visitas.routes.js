@@ -96,7 +96,7 @@ router.get("/", async (req, res) => {
       SELECT
         v.fecha,
         BOOL_OR(v.visita_valida) AS visita_valida,
-        CASE WHEN BOOL_OR(v.visita_valida) THEN 'VISITA_VALIDA' ELSE 'PASO_DETECTADO' END AS estado_visita,
+        CASE WHEN BOOL_OR(v.visita_valida) THEN 'VISITA_VALIDA' WHEN BOOL_OR(v.estado_visita='CERRADO') THEN 'CERRADO' ELSE 'PASO_DETECTADO' END AS estado_visita,
         MAX(v.minimo_configurado_segundos) AS minimo_configurado_segundos,
         MAX(v.permanencia_computable_segundos) AS permanencia_maxima_segundos,
 
@@ -1160,3 +1160,4 @@ router.post(
 );
 
 module.exports = router;
+

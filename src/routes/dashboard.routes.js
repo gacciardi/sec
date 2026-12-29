@@ -207,8 +207,9 @@ router.get("/vendedores", async (req, res) => {
       visitados AS (
         SELECT
           vi.vendedor_id,
-          COUNT(DISTINCT vi.cliente_id) AS visitados
-        FROM public.sec_visitas_validas vi
+          COUNT(DISTINCT vi.cliente_id) AS visitados,
+          COUNT(DISTINCT vi.cliente_id) FILTER(WHERE vi.estado_visita='CERRADO') AS cerrados
+        FROM public.sec_visitas_gestionadas vi
         INNER JOIN clientes_dia cd
           ON cd.vendedor_id = vi.vendedor_id
          AND cd.cliente_id = vi.cliente_id
@@ -225,6 +226,7 @@ router.get("/vendedores", async (req, res) => {
  ) reemplazo ON true WHERE r.activo=true AND COALESCE(reemplazo.vendedor_reemplazo_id,r.vendedor_id)=u.id) AS rutas,
         COALESCE(p.programados,0) AS programados,
         COALESCE(v.visitados,0) AS visitados,
+        COALESCE(v.cerrados,0) AS cerrados,
         lg.fecha_hora AS ultimo_gps,
         va.hora_llegada AS llegada_actual,
         va.cliente_actual,
@@ -282,6 +284,9 @@ router.get("/vendedores", async (req, res) => {
         rutas: r.rutas || [],
         programados,
         visitados,
+        gestionados: visitados,
+        atendidos: Math.max(0,visitados-Number(r.cerrados||0)),
+        cerrados: Number(r.cerrados||0),
         pendientes,
         cobertura: programados > 0
           ? Number(Math.min((visitados / programados) * 100, 100).toFixed(2))
@@ -490,8 +495,9 @@ router.get("/alertas-operativas", async (req, res) => {
       visitados AS (
         SELECT
           vi.vendedor_id,
-          COUNT(DISTINCT vi.cliente_id) AS visitados
-        FROM public.sec_visitas_validas vi
+          COUNT(DISTINCT vi.cliente_id) AS visitados,
+          COUNT(DISTINCT vi.cliente_id) FILTER(WHERE vi.estado_visita='CERRADO') AS cerrados
+        FROM public.sec_visitas_gestionadas vi
         INNER JOIN clientes_dia cd
           ON cd.vendedor_id = vi.vendedor_id
          AND cd.cliente_id = vi.cliente_id
@@ -504,6 +510,7 @@ router.get("/alertas-operativas", async (req, res) => {
         u.legajo,
         COALESCE(p.programados,0) AS programados,
         COALESCE(v.visitados,0) AS visitados,
+        COALESCE(v.cerrados,0) AS cerrados,
         lg.fecha_hora AS ultimo_gps,
         va.hora_llegada,
         va.cliente_actual
@@ -966,6 +973,7 @@ router.get("/vendedores/:id", async (req, res) => {
         v.id,
         v.visita_valida,
         v.estado_visita,
+        v.gestionada,v.resultado_confirmado,v.confirmado_en,v.confirmado_por,
         v.minimo_configurado_segundos,
         v.permanencia_computable_segundos,
         c.id AS cliente_id,
@@ -1018,7 +1026,7 @@ router.get("/vendedores/:id", async (req, res) => {
 
     const visitadosIds = new Set(
       visitasResult.rows
-        .filter(v => v.cliente_id && v.visita_valida === true)
+        .filter(v => v.cliente_id && v.gestionada === true)
         .map(v => String(v.cliente_id))
     );
 
@@ -1051,6 +1059,8 @@ router.get("/vendedores/:id", async (req, res) => {
           )
         : 0;
 
+    const cerradosIds=new Set(visitasResult.rows.filter(v=>v.estado_visita==='CERRADO').map(v=>String(v.cliente_id)));
+    const cerradosProgramados=clientesDiaResult.rows.filter(c=>cerradosIds.has(String(c.id))).length;
     res.json({
       vendedor:
         vendedorResult.rows[0],
@@ -1061,6 +1071,9 @@ router.get("/vendedores/:id", async (req, res) => {
       resumen: {
         programados,
         visitados: visitadosProgramados,
+        gestionados: visitadosProgramados,
+        atendidos: visitadosProgramados-cerradosProgramados,
+        cerrados: cerradosProgramados,
         pendientes: pendientes.length,
         cobertura
       },
@@ -1089,3 +1102,4 @@ router.get("/vendedores/:id", async (req, res) => {
 });
 
 module.exports = router;
+
