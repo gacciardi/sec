@@ -230,6 +230,8 @@ router.get("/vendedores", async (req, res) => {
         lg.fecha_hora AS ultimo_gps,
         va.hora_llegada AS llegada_actual,
         va.cliente_actual,
+        va.visita_valida AS visita_actual_valida,
+        va.estado_visita AS estado_visita_actual,
         se.estado AS estado_sesion,
         se.cierre_sesion
       FROM usuarios u
@@ -256,8 +258,10 @@ router.get("/vendedores", async (req, res) => {
       LEFT JOIN LATERAL (
         SELECT
           vi.hora_llegada,
+          vi.visita_valida,
+          vi.estado_visita,
           c.nombre AS cliente_actual
-        FROM visitas vi
+        FROM public.sec_visitas_clasificadas vi
         LEFT JOIN clientes c
           ON c.id = vi.cliente_id
         WHERE vi.vendedor_id = u.id
@@ -294,6 +298,8 @@ router.get("/vendedores", async (req, res) => {
         ultimo_gps: r.ultimo_gps,
         llegada_actual: r.llegada_actual,
         cliente_actual: r.cliente_actual,
+        visita_actual_valida: r.visita_actual_valida===true,
+        estado_visita_actual: r.estado_visita_actual||null,
         ...estadoSeguimiento(r)
       };
     });
