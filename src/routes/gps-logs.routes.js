@@ -1,10 +1,13 @@
 const agendaExcepcionalSEC=require('../services/sec-agenda-excepcional');
 const rotacionVisitaSEC=require('../services/clientes-rotacion');
 const express = require("express");
-const db = agendaExcepcionalSEC.optimizar(require("../config/database"));
+const gpsSEC=require('../services/gps-recepcion-segura');
+const dbBase=require('../config/database');
+const db = agendaExcepcionalSEC.optimizar(gpsSEC.adaptar(dbBase));
 
 const router = express.Router();
 router.use(agendaExcepcionalSEC.middleware(db));
+router.use(gpsSEC.middleware(db));
 
 /*
 =================================
@@ -1491,7 +1494,7 @@ POST GPS MANUAL
 =================================
 */
 
-router.post("/", async (req, res) => {
+router.post("/", gpsSEC.proteger(db,dbBase,async (req, res) => {
   try {
     const {
       vendedor_id,
@@ -1520,35 +1523,7 @@ router.post("/", async (req, res) => {
       });
     }
 
-    const result =
-      await db.query(
-        `
-        INSERT INTO gps_logs (
-          vendedor_id,
-          latitud,
-          longitud,
-          precision_metros,
-          velocidad,
-          fecha_hora
-        )
-        VALUES (
-          $1,
-          $2,
-          $3,
-          $4,
-          $5,
-          NOW()
-        )
-        RETURNING *
-        `,
-        [
-          vendedor_id,
-          latActual,
-          lngActual,
-          precision_metros || null,
-          velocidad || 0
-        ]
-      );
+    const result = {rows:[req.gpsSEC.gps]};
 
     await actualizarSesionGps(
       vendedor_id,
@@ -1579,7 +1554,7 @@ router.post("/", async (req, res) => {
         error.message
     });
   }
-});
+}));
 
 /*
 =================================
@@ -1753,7 +1728,7 @@ GPS AUTOMÁTICO + GEOCERCA
 
 router.post(
   "/automatico",
-  async (req, res) => {
+  gpsSEC.proteger(db,dbBase,async (req, res) => {
     try {
       const {
         vendedor_id,
@@ -1784,33 +1759,7 @@ router.post(
         });
       }
 
-      await db.query(
-        `
-        INSERT INTO gps_logs (
-          vendedor_id,
-          latitud,
-          longitud,
-          precision_metros,
-          velocidad,
-          fecha_hora
-        )
-        VALUES (
-          $1,
-          $2,
-          $3,
-          $4,
-          $5,
-          NOW()
-        )
-        `,
-        [
-          vendedor_id,
-          latActual,
-          lngActual,
-          precision_metros || 8,
-          velocidadActual
-        ]
-      );
+      // GPS validado y registrado con su hora de captura por gpsSEC.
 
       await actualizarSesionGps(
         vendedor_id,
@@ -2214,10 +2163,11 @@ router.post(
         detalle: error.message
       });
     }
-  }
+  })
 );
 
 module.exports = router;
 
 // Lecturas compartidas para recuperación auditada; no abre ni cierra visitas en vivo.
 module.exports.recuperacionGPS={obtenerClientesAsignados,obtenerTodosClientesAsignados};
+
