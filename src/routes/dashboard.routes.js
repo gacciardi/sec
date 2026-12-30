@@ -206,17 +206,22 @@ router.get("/vendedores", async (req, res) => {
       los clientes que estaban programados hoy
       para ese mismo vendedor.
       */
-      visitados AS (
-        SELECT
-          vi.vendedor_id,
-          COUNT(DISTINCT vi.cliente_id) AS visitados,
-          COUNT(DISTINCT vi.cliente_id) FILTER(WHERE vi.estado_visita='CERRADO') AS cerrados
+      permanencias_dia AS (
+        SELECT vi.vendedor_id,vi.cliente_id,
+          BOOL_OR(vi.estado_visita='CERRADO') AS cerrado,
+          MAX(vi.minimo_configurado_segundos) AS minimo,
+          MAX(vi.permanencia_acumulada_segundos) AS acumulada
         FROM public.sec_visitas_gestionadas vi
-        INNER JOIN clientes_dia cd
-          ON cd.vendedor_id = vi.vendedor_id
-         AND cd.cliente_id = vi.cliente_id
-        WHERE vi.fecha = CURRENT_DATE
-        GROUP BY vi.vendedor_id
+        INNER JOIN clientes_dia cd ON cd.vendedor_id=vi.vendedor_id AND cd.cliente_id=vi.cliente_id
+        WHERE vi.fecha=CURRENT_DATE
+        GROUP BY vi.vendedor_id,vi.cliente_id
+      ),
+      visitados AS (
+        SELECT vendedor_id,COUNT(*) AS visitados,
+          COUNT(*) FILTER(WHERE cerrado) AS cerrados,
+          COUNT(*) FILTER(WHERE NOT cerrado AND minimo>0 AND acumulada<minimo) AS baja_permanencia
+        FROM permanencias_dia
+        GROUP BY vendedor_id
       )
       SELECT
         u.id AS vendedor_id,
@@ -229,6 +234,7 @@ router.get("/vendedores", async (req, res) => {
         COALESCE(p.programados,0) AS programados,
         COALESCE(v.visitados,0) AS visitados,
         COALESCE(v.cerrados,0) AS cerrados,
+        COALESCE(v.baja_permanencia,0) AS baja_permanencia,
         lg.fecha_hora AS ultimo_gps,
         va.hora_llegada AS llegada_actual,
         va.cliente_actual,
@@ -293,6 +299,7 @@ router.get("/vendedores", async (req, res) => {
         gestionados: visitados,
         atendidos: Math.max(0,visitados-Number(r.cerrados||0)),
         cerrados: Number(r.cerrados||0),
+        baja_permanencia: Number(r.baja_permanencia||0),
         pendientes,
         cobertura: programados > 0
           ? Number(Math.min((visitados / programados) * 100, 100).toFixed(2))
@@ -1054,6 +1061,7 @@ router.get("/vendedores/:id", async (req, res) => {
 });
 
 module.exports = router;
+
 
 
 
