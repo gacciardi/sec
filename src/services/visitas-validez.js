@@ -3,10 +3,13 @@
 const DEFINICION=`
 CREATE OR REPLACE VIEW public.sec_visitas_clasificadas WITH (security_invoker=true) AS
 SELECT d.*,
- (cf.resultado='ATENDIDO' OR (cf.resultado IS NULL AND d.minimo_configurado_segundos>0 AND d.permanencia_acumulada_segundos>=d.minimo_configurado_segundos)) IS TRUE AS visita_valida,
- CASE WHEN cf.resultado='CERRADO' THEN 'CERRADO' WHEN cf.resultado='ATENDIDO' OR (d.minimo_configurado_segundos>0 AND d.permanencia_acumulada_segundos>=d.minimo_configurado_segundos) THEN 'VISITA_VALIDA' ELSE 'PASO_DETECTADO' END::text AS estado_visita,
+ (cf.resultado='ATENDIDO' OR (cf.resultado IS NULL AND ((d.minimo_configurado_segundos>0 AND d.permanencia_acumulada_segundos>=d.minimo_configurado_segundos) OR (d.sec_empresa_id='4232d7af-6dc2-4859-9ba3-167f949c66ce'::uuid AND d.fecha>=DATE '2026-12-30' AND d.hora_llegada IS NOT NULL)))) IS TRUE AS visita_valida,
+ CASE WHEN cf.resultado='CERRADO' THEN 'CERRADO' WHEN cf.resultado='ATENDIDO' OR (d.minimo_configurado_segundos>0 AND d.permanencia_acumulada_segundos>=d.minimo_configurado_segundos) OR (d.sec_empresa_id='4232d7af-6dc2-4859-9ba3-167f949c66ce'::uuid AND d.fecha>=DATE '2026-12-30' AND d.hora_llegada IS NOT NULL) THEN 'VISITA_VALIDA' ELSE 'PASO_DETECTADO' END::text AS estado_visita,
  cf.resultado AS resultado_confirmado,cf.registrado AS confirmado_en,cf.actor_nombre AS confirmado_por,
- (cf.resultado IS NOT NULL OR (d.minimo_configurado_segundos>0 AND d.permanencia_acumulada_segundos>=d.minimo_configurado_segundos)) IS TRUE AS gestionada,cf.compra AS compra_confirmada
+ (cf.resultado IS NOT NULL OR (d.minimo_configurado_segundos>0 AND d.permanencia_acumulada_segundos>=d.minimo_configurado_segundos) OR (d.sec_empresa_id='4232d7af-6dc2-4859-9ba3-167f949c66ce'::uuid AND d.fecha>=DATE '2026-12-30' AND d.hora_llegada IS NOT NULL)) IS TRUE AS gestionada,cf.compra AS compra_confirmada,
+ (d.minimo_configurado_segundos>0 AND d.permanencia_acumulada_segundos<d.minimo_configurado_segundos) IS TRUE AS permanencia_baja,
+ (d.minimo_configurado_segundos>0 AND d.permanencia_acumulada_segundos>=d.minimo_configurado_segundos) IS TRUE AS cumple_permanencia,
+ ((d.sec_empresa_id='4232d7af-6dc2-4859-9ba3-167f949c66ce'::uuid AND d.fecha>=DATE '2026-12-30' AND d.hora_llegada IS NOT NULL) AND cf.resultado IS NULL AND NOT COALESCE((d.minimo_configurado_segundos>0 AND d.permanencia_acumulada_segundos>=d.minimo_configurado_segundos),false)) IS TRUE AS visita_por_deteccion
 FROM (
  SELECT b.*,SUM(b.permanencia_computable_segundos) OVER(PARTITION BY b.sec_empresa_id,b.vendedor_id,b.cliente_id,b.fecha ORDER BY b.hora_llegada,b.id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS permanencia_acumulada_segundos
  FROM (
@@ -54,5 +57,6 @@ async function preparar(db){
 }
 function middleware(db){return async(q,s,n)=>{try{await preparar(db);n();}catch(e){n(e);}};}
 module.exports={DEFINICION,ajustarMinimos,preparar,middleware};
+
 
 

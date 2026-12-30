@@ -926,7 +926,7 @@ router.get("/vendedores/:id", async (req, res) => {
         v.estado_visita,
         v.gestionada,v.resultado_confirmado,v.confirmado_en,v.confirmado_por,v.compra_confirmada,
         v.minimo_configurado_segundos,
-        v.permanencia_computable_segundos,
+        v.permanencia_computable_segundos,v.permanencia_acumulada_segundos,v.permanencia_baja,v.cumple_permanencia,v.visita_por_deteccion,
         c.id AS cliente_id,
         c.codigo_cliente,
         CASE WHEN c.deleted_at IS NULL THEN c.es_ejecucion ELSE NULL END AS es_ejecucion,
@@ -1054,6 +1054,7 @@ router.get("/vendedores/:id", async (req, res) => {
 });
 
 module.exports = router;
+
 
 
 
