@@ -1,6 +1,6 @@
 'use strict';
 const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
-const destinos=["clientes","mapa","visitas","cobertura","fotos","plan","ejecucion","vendedores","usuarios","supervisor","trade","reemplazos","coordenadas","auditoria","recorrido","alertas-comercial","pendientes","importar-clientes","rutas-comercial"];
+const destinos=["produccion","clientes","mapa","visitas","cobertura","fotos","plan","ejecucion","vendedores","usuarios","supervisor","trade","reemplazos","coordenadas","auditoria","recorrido","alertas-comercial","pendientes","importar-clientes","rutas-comercial"];
 const fail=m=>Object.assign(Error(m),{status:403});
 async function autorizar(db,a,sector,destino){
  if(!['ADMIN','SUPERVISOR','OPERADOR'].includes(a.rol)||destino==='usuarios'&&a.rol!=='ADMIN')throw fail('Perfil no autorizado');
@@ -22,3 +22,4 @@ function middleware(db,actor){return async(q,s,n)=>{try{
  return db.conEmpresa(e.id,()=>n());
  }catch(e){s.status(e.status||503).json({error:e.status?e.message:'No se pudo verificar la separación de datos de la empresa. Volvé a intentar.'});}};}
 module.exports={autorizar,middleware};
+

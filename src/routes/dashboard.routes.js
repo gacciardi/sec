@@ -8,6 +8,7 @@ const {clasificar:estadoSeguimiento}=require('../services/dashboard-estado-gps')
 const router = express.Router();
 router.use(validezVisitasSEC.middleware(db));
 router.use(agendaExcepcionalSEC.middleware(db));
+router.use("/produccion",require("../services/produccion").router(db));
 
 const DIA_SQL = (fecha) => `
   (
@@ -1108,4 +1109,5 @@ router.get("/vendedores/:id", async (req, res) => {
 });
 
 module.exports = router;
+
 
