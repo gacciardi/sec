@@ -5,7 +5,7 @@ const UUID=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const hoy=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Argentina/Buenos_Aires'}).format(new Date());
 function fecha(v){const s=String(v||hoy());if(!/^\d{4}-\d{2}-\d{2}$/.test(s)||!Number.isFinite(Date.parse(s+'T00:00:00Z'))||new Date(s+'T00:00:00Z').toISOString().slice(0,10)!==s)throw Object.assign(Error('Elegí una fecha válida.'),{status:400});return s;}
 function sql(detalle=false){return PLAN+`,
- limites AS(SELECT (($1::date)::timestamp AT TIME ZONE 'America/Argentina/Buenos_Aires') AT TIME ZONE 'UTC' AS desde,((($1::date+1)::timestamp) AT TIME ZONE 'America/Argentina/Buenos_Aires') AT TIME ZONE 'UTC' AS hasta),
+ limites AS(SELECT (($1::date)::timestamp AT TIME ZONE 'America/Argentina/Buenos_Aires') AT TIME ZONE 'UTC' AS desde,((($1::date+1)::timestamp) AT TIME ZONE 'America/Argentina/Buenos_Aires') AT TIME ZONE 'UTC' AS hasta,(($1::date+time '07:00') AT TIME ZONE 'America/Argentina/Buenos_Aires') AT TIME ZONE 'UTC' AS inicio_laboral,(($1::date+time '18:00') AT TIME ZONE 'America/Argentina/Buenos_Aires') AT TIME ZONE 'UTC' AS fin_laboral),
  usuarios_dia AS(
   SELECT u.id,trim(concat_ws(' ',u.nombre,u.apellido)) AS vendedor,u.legajo,u.rol
   FROM public.usuarios u
@@ -56,19 +56,22 @@ function sql(detalle=false){return PLAN+`,
  )
  SELECT u.*,coalesce(r.programados,0) AS programados,coalesce(r.encontrados,0) AS encontrados,coalesce(r.fuera_agenda,0) AS fuera_agenda,
  coalesce(r.atendidos,0) AS atendidos,coalesce(r.cerrados,0) AS cerrados,coalesce(r.con_compra,0) AS con_compra,coalesce(r.sin_compra,0) AS sin_compra,coalesce(r.sin_respuesta,0) AS sin_respuesta,
- r.primera_visita,r.ultima_visita,g.inicio_gps${detalle?',coalesce(r.clientes,\'[]\'::jsonb) AS clientes':''}
+ r.primera_visita,r.ultima_visita,g.inicio_gps,g.inicio_jornada${detalle?',coalesce(r.clientes,\'[]\'::jsonb) AS clientes':''}
  FROM usuarios_dia u LEFT JOIN resumen r ON r.vendedor_id=u.id
- LEFT JOIN LATERAL(SELECT min(fecha_hora) AT TIME ZONE 'UTC' AS inicio_gps FROM public.gps_logs g CROSS JOIN limites l WHERE g.sec_empresa_id=$2 AND g.vendedor_id=u.id AND g.fecha_hora>=l.desde AND g.fecha_hora<l.hasta)g ON true
+ LEFT JOIN LATERAL(SELECT min(fecha_hora) AT TIME ZONE 'UTC' AS inicio_gps,
+ min(fecha_hora) FILTER(WHERE g.fecha_hora>=l.inicio_laboral AND g.fecha_hora<l.fin_laboral AND g.velocidad>1 AND (g.precision_metros IS NULL OR g.precision_metros BETWEEN 0 AND 100)) AT TIME ZONE 'UTC' AS inicio_jornada
+ FROM public.gps_logs g CROSS JOIN limites l WHERE g.sec_empresa_id=$2 AND g.vendedor_id=u.id AND g.fecha_hora>=l.desde AND g.fecha_hora<l.hasta)g ON true
  ORDER BY u.vendedor,u.legajo,u.id`;}
 const conteos=['programados','encontrados','fuera_agenda','atendidos','cerrados','con_compra','sin_compra','sin_respuesta'];
 const porcentaje=(n,d)=>d?Number((100*n/d).toFixed(2)):null;
 function fila(r){const x={...r};for(const k of conteos)x[k]=Number(r[k]||0);x.respuestas_compra=x.con_compra+x.sin_compra;x.porcentaje_encontrados=porcentaje(x.encontrados,x.programados);x.porcentaje_compra=porcentaje(x.con_compra,x.respuestas_compra);x.jornada_segundos=x.primera_visita&&x.ultima_visita?Math.max(0,Math.round((new Date(x.ultima_visita)-new Date(x.primera_visita))/1000)):null;return x;}
-function total(rows){const r=Object.fromEntries(conteos.map(k=>[k,rows.reduce((s,v)=>s+v[k],0)]));for(const [k,dir]of [['inicio_gps',1],['primera_visita',1],['ultima_visita',-1]]){const fechas=rows.map(v=>v[k]).filter(Boolean).sort((a,b)=>dir*(new Date(a)-new Date(b)));r[k]=fechas[0]||null;}const x=fila(r),j=rows.filter(v=>v.jornada_segundos!=null);x.horas_equipo_segundos=j.length?j.reduce((s,v)=>s+v.jornada_segundos,0):null;x.vendedores=rows.length;return x;}
+function total(rows){const r=Object.fromEntries(conteos.map(k=>[k,rows.reduce((s,v)=>s+v[k],0)]));for(const [k,dir]of [['inicio_gps',1],['inicio_jornada',1],['primera_visita',1],['ultima_visita',-1]]){const fechas=rows.map(v=>v[k]).filter(Boolean).sort((a,b)=>dir*(new Date(a)-new Date(b)));r[k]=fechas[0]||null;}const x=fila(r),j=rows.filter(v=>v.jornada_segundos!=null);x.horas_equipo_segundos=j.length?j.reduce((s,v)=>s+v.jornada_segundos,0):null;x.vendedores=rows.length;return x;}
 function router(db){const r=require('express').Router();r.get(['/','/:vendedor'],async(q,s)=>{try{
  if(!q.secEmpresaActor||!q.secEmpresaPublica)return s.status(401).json({error:'Ingresá a SEC para consultar Producción.'});
  if(!['ADMIN','SUPERVISOR','OPERADOR'].includes(q.secEmpresaActor.rol))return s.status(403).json({error:'Perfil no autorizado para consultar Producción.'});
  const dia=fecha(q.query.fecha),id=q.params.vendedor||null;if(id&&!UUID.test(id))return s.status(400).json({error:'Vendedor inválido.'});
  const rows=(await db.query(sql(!!id),[dia,q.secEmpresaPublica.id,id])).rows.map(fila);if(id&&!rows.length)return s.status(404).json({error:'Vendedor no disponible en esta empresa y fecha.'});
- s.set('Cache-Control','no-store').json({fecha:dia,zona_horaria:'America/Argentina/Buenos_Aires',vendedores:rows,total:total(rows),criterios:{encontrados:'Clientes programados con algún registro de visita automático o manual, incluidas pasadas; cada cliente se cuenta una vez por vendedor.',compra:'Clientes con Compró / respuestas Compró + No compró. Se usa la última respuesta del cliente en el día; sin respuesta no significa No compró.',jornada:'Desde la llegada de la primera visita válida o cerrada confirmada hasta la llegada de la última. Las pasadas sin validar no definen el inicio o fin.',total:'Los porcentajes se calculan sobre las cantidades totales, sin promediar porcentajes individuales. Un cliente atendido por dos vendedores representa dos gestiones.'}});
+ s.set('Cache-Control','no-store').json({fecha:dia,zona_horaria:'America/Argentina/Buenos_Aires',vendedores:rows,total:total(rows),criterios:{inicio_jornada:'Primer movimiento GPS del día entre las 07:00 inclusive y las 18:00 exclusive, hora argentina. Se requiere velocidad mayor a 1 m/s y precisión hasta 100 m si fue informada. Si no hay evidencia, queda sin inicio detectado. No es un fichaje ni una modificación de los registros.',encontrados:'Clientes programados con algún registro de visita automático o manual, incluidas pasadas; cada cliente se cuenta una vez por vendedor.',compra:'Clientes con Compró / respuestas Compró + No compró. Se usa la última respuesta del cliente en el día; sin respuesta no significa No compró.',jornada:'Desde la llegada de la primera visita válida o cerrada confirmada hasta la llegada de la última. Las pasadas sin validar no definen el inicio o fin.',total:'Los porcentajes se calculan sobre las cantidades totales, sin promediar porcentajes individuales. Un cliente atendido por dos vendedores representa dos gestiones.'}});
  }catch(e){console.error('Producción diaria:',e.message);s.status(e.status||503).json({error:e.status?e.message:'No se pudo obtener Producción. Volvé a intentar.'});}});return r;}
 module.exports={sql,fila,total,fecha,router};
+
