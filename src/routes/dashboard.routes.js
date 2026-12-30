@@ -1,3 +1,4 @@
+const alertasOperativasSEC=require('../services/dashboard-alertas');
 const validezVisitasSEC=require('../services/visitas-validez');
 const agendaExcepcionalSEC=require('../services/sec-agenda-excepcional');
 const rotacionVisitaSEC=require('../services/clientes-rotacion');
@@ -305,6 +306,7 @@ router.get("/vendedores", async (req, res) => {
       };
     });
 
+    if(req.query?.incluir_alertas==='1')return res.json({vendedores:datos,alertas:alertasOperativasSEC(result.rows.map(r=>({...r,hora_llegada:r.llegada_actual})))});
     res.json(datos);
 
   } catch (error) {
@@ -553,65 +555,7 @@ router.get("/alertas-operativas", async (req, res) => {
         AND u.activo = true
     `);
 
-    const ahora = new Date();
-    const alertas = [];
-
-    result.rows.forEach(r => {
-      const vendedor = `${r.vendedor} - Legajo ${r.legajo || ""}`;
-      const programados = Number(r.programados || 0);
-      const visitados = Number(r.visitados || 0);
-      const cobertura = programados > 0
-        ? (visitados / programados) * 100
-        : 0;
-
-      if (!r.ultimo_gps) {
-        alertas.push({
-          tipo: "SIN_GPS",
-          prioridad: "ALTA",
-          descripcion: `${vendedor} no reportó GPS hoy`
-        });
-      } else {
-        const minGps = Math.floor((ahora - new Date(r.ultimo_gps)) / 60000);
-
-        if (minGps > 15) {
-          alertas.push({
-            tipo: "GPS_DEMORADO",
-            prioridad: "ALTA",
-            descripcion: `${vendedor} no reporta GPS hace ${minGps} minutos`
-          });
-        }
-      }
-
-      if (r.hora_llegada) {
-        const minCliente = Math.floor((ahora - new Date(r.hora_llegada)) / 60000);
-
-        if (minCliente > 60) {
-          alertas.push({
-            tipo: "MUCHO_TIEMPO_CLIENTE",
-            prioridad: "MEDIA",
-            descripcion: `${vendedor} lleva ${minCliente} minutos en ${r.cliente_actual}`
-          });
-        }
-      }
-
-      if (programados > 0 && visitados === 0) {
-        alertas.push({
-          tipo: "SIN_VISITAS",
-          prioridad: "MEDIA",
-          descripcion: `${vendedor} todavía no registró visitas`
-        });
-      }
-
-      if (ahora.getHours() >= 14 && programados > 0 && cobertura < 30) {
-        alertas.push({
-          tipo: "BAJA_COBERTURA",
-          prioridad: "ALTA",
-          descripcion: `${vendedor} tiene cobertura baja: ${cobertura.toFixed(1)}%`
-        });
-      }
-    });
-
-    res.json(alertas);
+    res.json(alertasOperativasSEC(result.rows));
 
   } catch (error) {
     res.status(500).json({
@@ -985,6 +929,7 @@ router.get("/vendedores/:id", async (req, res) => {
         v.permanencia_computable_segundos,
         c.id AS cliente_id,
         c.codigo_cliente,
+        CASE WHEN c.deleted_at IS NULL THEN c.es_ejecucion ELSE NULL END AS es_ejecucion,
         c.nombre AS cliente,
         c.direccion,
         c.localidad,
@@ -1109,6 +1054,7 @@ router.get("/vendedores/:id", async (req, res) => {
 });
 
 module.exports = router;
+
 
 
 
