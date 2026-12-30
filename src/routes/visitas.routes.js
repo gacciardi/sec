@@ -496,7 +496,7 @@ router.get(
         `
         SELECT
           v.id AS visita_id,
-          v.visita_valida,v.estado_visita,v.minimo_configurado_segundos,v.permanencia_computable_segundos,v.confirmado_en,v.resultado_confirmado,
+          v.visita_valida,v.estado_visita,v.minimo_configurado_segundos,v.permanencia_computable_segundos,v.confirmado_en,v.resultado_confirmado,v.compra_confirmada,
           v.fecha,
 
           c.id AS cliente_id,
@@ -1160,4 +1160,5 @@ router.post(
 );
 
 module.exports = router;
+
 
