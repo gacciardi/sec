@@ -6,7 +6,7 @@ const reglas={
  mantenimiento:[['GET',/^\/(?:vehiculos|anomalias-vehiculo|mantenimiento\/(?:trabajos|preventivo|mecanicos|asistencias))$/],['POST',/^\/mantenimiento\/(?:trabajos|preventivo|mecanicos)$/],['PUT',/^\/mantenimiento\/(?:preventivo\/[a-f0-9-]{36}|mecanicos\/[0-9]+)$/i],['PATCH',/^\/anomalias-vehiculo\/[a-f0-9-]{36}$/i]],
  combustible:[['GET',/^\/(?:vehiculos|combustible\/cargas)$/],['POST',/^\/combustible\/cargas$/]],
  lavados:[['GET',/^\/(?:vehiculos|lavados)$/],['POST',/^\/lavados$/],['PUT',/^\/lavados\/[a-f0-9-]{36}$/i]],
- asignacion:[['GET',/^\/(?:repartos|conductores|vehiculos|rutas-google\/informes)$/],['PUT',/^\/repartos\/[a-f0-9-]{36}$/i]],
+ asignacion:[['GET',/^\/viajes-pendientes$/],['POST',/^\/viajes-pendientes(?:\/incorporar|\/[a-f0-9-]{36}\/anular)?$/i],['GET',/^\/(?:repartos|conductores|vehiculos|rutas-google\/informes)$/],['PUT',/^\/repartos\/[a-f0-9-]{36}$/i]],
  'rendicion-chofer':[['GET',/^\/(?:pedidos|repartos|rendicion\/(?:entregas|cobros))$/]],
  rendicion:[['GET',/^\/(?:pedidos|visitas|repartos|conductores|rendicion\/(?:entregas|cobros|cierres-caja|cierre-caja|catalogos\/(?:motivos|medios)))$/],['POST',/^\/rendicion\/cierre-caja$/]],
  estadisticas:[['GET',/^\/estadisticas$/]],
@@ -38,3 +38,4 @@ async function resolver(db,a,origen){
 }
 function restringir(req,res,next){const acceso=req.actor?.acceso_tarjetas;if(!acceso||permitido(acceso.destinos,req.method,req.path))return next();return next(fail('Esta función no está asignada a tus sectores en esta empresa'));}
 module.exports={resolver,permitido,restringir,reglas};
+

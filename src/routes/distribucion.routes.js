@@ -234,6 +234,7 @@ router.post('/importar-horarios',admin,upload.single('archivo'),wrap(async(req,r
 }));
 
 router.use(require('./distribucion-corregir-importaciones')(db));
+router.use(require('./distribucion-viajes-pendientes')(db));
 
 router.post('/importar',operacion,upload.single('archivo'),wrap(async(req,res)=>{
 
@@ -250,7 +251,7 @@ router.post('/importar',operacion,upload.single('archivo'),wrap(async(req,res)=>
 
  const grouped=new Map();for(const p of out.pedidos){const k=p.fecha+'|'+(p.despacho||'SIN_DESPACHO');const g=grouped.get(k)||new Set();if(p.conductor)g.add(p.conductor);grouped.set(k,g);}if([...grouped.values()].some(v=>v.size>1))throw error('Un despacho tiene varios conductores: revisar el archivo');
 
- const resultado=await transaction(async c=>{const r=await aditiva.agregarPedidosSEC(c,req.actor.empresa_id,out.pedidos);await audit(c,req.actor,'IMPORTACION_PEDIDOS',{...r,fecha_entrega_real:fechaManual,modo:'AGREGAR_SIN_REEMPLAZAR'});return r;});res.json(resultado);
+ const resultado=await transaction(async c=>{await require('./distribucion-viajes-pendientes').lock(c,req.actor.empresa_id);const r=await aditiva.agregarPedidosSEC(c,req.actor.empresa_id,out.pedidos);await audit(c,req.actor,'IMPORTACION_PEDIDOS',{...r,fecha_entrega_real:fechaManual,modo:'AGREGAR_SIN_REEMPLAZAR'});return r;});res.json(resultado);
 
 }));
 
@@ -302,6 +303,7 @@ router.post('/asigno/importar',operacion,upload.single('archivo'),wrap(async(req
  if(req.body.solo_validar==='1')return res.json({fecha,asignables:asignables.length,conservadas,pendientes:detalle.filter(x=>x.estado==='pendiente').length,detalle:detalle.map(({conductor_id,principal_id,reparto_id,...x})=>x)});
  let aplicados=0;
  await transaction(async c=>{
+  await require('./distribucion-viajes-pendientes').lock(c,req.actor.empresa_id);
   for(const x of asignables){
    const updated=await c.query('UPDATE distribucion.repartos SET conductor_id=$3,principal_id=$4 WHERE id=$1 AND empresa_id=$2 AND conductor_id IS NULL AND principal_id IS NULL AND semi_id IS NULL',[x.reparto_id,req.actor.empresa_id,x.conductor_id,x.principal_id]);
    aplicados+=updated.rowCount;
@@ -393,4 +395,5 @@ router.use((e,req,res,next)=>{console.error('Distribución:',e.code||e.message);
 module.exports=router;
 
 module.exports._test={hash,clave,verifica,credenciales};
+
 
