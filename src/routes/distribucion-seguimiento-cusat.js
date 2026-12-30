@@ -56,7 +56,7 @@ module.exports=function(db,consultar,options={}){
   const fecha=q.query.fecha||new Date(reloj()).toLocaleDateString('en-CA',{timeZone:'America/Argentina/Buenos_Aires'});if(!/^\d{4}-\d{2}-\d{2}$/.test(fecha))return s.status(400).json({error:'Fecha inválida.'});
   await preparar();const args=[q.actor.empresa_id,fecha];
   const [puntos,pasos,estado,fuentes]=await Promise.all([
-   db.query(`SELECT DISTINCT ON(p.vehiculo_id) p.*,v.interno,v.patente,'CUSAT' AS origen FROM distribucion.cusat_puntos p JOIN distribucion.vehiculos v ON v.id=p.vehiculo_id AND v.empresa_id=p.empresa_id WHERE p.empresa_id=$1 AND (p.reporte AT TIME ZONE 'America/Argentina/Buenos_Aires')::date=$2::date ORDER BY p.vehiculo_id,p.reporte DESC`,args),
+   db.query(`SELECT p.*,v.interno,v.patente,'CUSAT' AS origen FROM distribucion.vehiculos v CROSS JOIN LATERAL (SELECT p.* FROM distribucion.cusat_puntos p WHERE p.empresa_id=v.empresa_id AND p.vehiculo_id=v.id AND p.reporte>=($2::date::timestamp AT TIME ZONE 'America/Argentina/Buenos_Aires') AND p.reporte<(($2::date+1)::timestamp AT TIME ZONE 'America/Argentina/Buenos_Aires') ORDER BY p.reporte DESC LIMIT 1) p WHERE v.empresa_id=$1 ORDER BY p.vehiculo_id,p.reporte DESC`,args),
    db.query(`SELECT p.*,'CUSAT' AS origen FROM distribucion.cusat_pasos p JOIN distribucion.repartos r ON r.id=p.reparto_id AND r.empresa_id=p.empresa_id WHERE p.empresa_id=$1 AND r.fecha=$2::date`,args),
    db.query('SELECT ultima_consulta,ultimo_exito,error FROM distribucion.cusat_seguimiento_estado WHERE empresa_id=$1',[q.actor.empresa_id]),fuentesGPS.fuentes(db,q.actor.empresa_id,env)]);
   s.set('Cache-Control','no-store').json({fuentes,puntos:puntos.rows,pasos:pasos.rows,estado:estado.rows[0]||null});
@@ -64,3 +64,4 @@ module.exports=function(db,consultar,options={}){
  router.preparar=preparar;router.ciclo=ciclo;router.procesar=procesar;return router;
 };
 module.exports.cercano=cercano;
+
