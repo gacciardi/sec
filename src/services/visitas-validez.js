@@ -11,7 +11,7 @@ FROM (
  SELECT b.*,SUM(b.permanencia_computable_segundos) OVER(PARTITION BY b.sec_empresa_id,b.vendedor_id,b.cliente_id,b.fecha ORDER BY b.hora_llegada,b.id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS permanencia_acumulada_segundos
  FROM (
  SELECT v.*,
-  CASE WHEN c.canal_id IS NULL THEN COALESCE((SELECT k.permanencia_minima*60 FROM public.canales k WHERE k.sec_empresa_id=c.sec_empresa_id AND upper(trim(k.nombre)) IN ('KIOSCO','KIOSCOS') AND k.deleted_at IS NULL AND k.permanencia_minima>0 ORDER BY CASE WHEN upper(trim(k.nombre))='KIOSCOS' THEN 0 ELSE 1 END,k.id LIMIT 1),60) WHEN ca.permanencia_minima>0 THEN ca.permanencia_minima*60 ELSE NULL END AS minimo_configurado_segundos,
+  CASE WHEN c.es_ejecucion IS TRUE AND c.sec_empresa_id='4232d7af-6dc2-4859-9ba3-167f949c66ce'::uuid AND v.fecha>=DATE '2026-12-30' THEN 60 WHEN c.canal_id IS NULL THEN COALESCE((SELECT k.permanencia_minima*60 FROM public.canales k WHERE k.sec_empresa_id=c.sec_empresa_id AND upper(trim(k.nombre)) IN ('KIOSCO','KIOSCOS') AND k.deleted_at IS NULL AND k.permanencia_minima>0 ORDER BY CASE WHEN upper(trim(k.nombre))='KIOSCOS' THEN 0 ELSE 1 END,k.id LIMIT 1),60) WHEN ca.permanencia_minima>0 THEN ca.permanencia_minima*60 ELSE NULL END AS minimo_configurado_segundos,
   GREATEST(0,CASE WHEN v.hora_llegada IS NULL THEN 0
    WHEN v.hora_salida IS NOT NULL THEN LEAST(
     GREATEST(0,EXTRACT(EPOCH FROM(v.hora_salida-v.hora_llegada))),
