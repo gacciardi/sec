@@ -22,15 +22,8 @@ const DIA_SQL = (fecha) => `
   )
 `;
 
-/*
-=================================
-DASHBOARD GENERAL VENDEDORES
-=================================
-*/
-
-router.get("/vendedores", async (req, res) => {
-  try {
-    const result = await db.query(`
+// Shared daily agenda keeps the drill-down aligned with the dashboard count.
+const CLIENTES_DIA_DASHBOARD_SQL=`
       WITH clientes_dia AS (
 
         /*
@@ -191,7 +184,19 @@ router.get("/vendedores", async (req, res) => {
                   BETWEEN rr.fecha_desde AND rr.fecha_hasta
           )
 
-      ),
+      )
+`;
+
+/*
+=================================
+DASHBOARD GENERAL VENDEDORES
+=================================
+*/
+
+router.get("/vendedores", async (req, res) => {
+  try {
+    const result = await db.query(`
+      ${CLIENTES_DIA_DASHBOARD_SQL},
 
       programados AS (
         SELECT
@@ -577,6 +582,36 @@ router.get("/alertas-operativas", async (req, res) => {
 DETALLE INDIVIDUAL VENDEDOR
 =================================
 */
+
+
+router.get("/vendedores/:id/baja-permanencia",async(req,res)=>{
+ try{
+  const {id}=req.params;
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))return res.status(400).json({error:'Vendedor inválido'});
+  const resultado=await db.query(`
+    ${CLIENTES_DIA_DASHBOARD_SQL},
+    permanencias AS (
+      SELECT vi.vendedor_id,vi.cliente_id,
+        BOOL_OR(vi.estado_visita='CERRADO') AS cerrado,
+        MAX(vi.minimo_configurado_segundos) AS minimo_segundos,
+        MAX(vi.permanencia_acumulada_segundos) AS permanencia_segundos
+      FROM public.sec_visitas_gestionadas vi
+      INNER JOIN clientes_dia cd ON cd.vendedor_id=vi.vendedor_id AND cd.cliente_id=vi.cliente_id
+      WHERE vi.fecha=CURRENT_DATE AND vi.vendedor_id=$1
+      GROUP BY vi.vendedor_id,vi.cliente_id
+    )
+    SELECT p.cliente_id,c.codigo_cliente,c.nombre AS cliente,
+      COALESCE(ca.nombre,'Sin canal (mínimo de kiosco)') AS canal,
+      p.permanencia_segundos,p.minimo_segundos
+    FROM permanencias p
+    JOIN clientes c ON c.id=p.cliente_id
+    LEFT JOIN canales ca ON ca.id=c.canal_id AND ca.sec_empresa_id=c.sec_empresa_id
+    WHERE NOT p.cerrado AND p.minimo_segundos>0 AND p.permanencia_segundos<p.minimo_segundos
+    ORDER BY c.nombre,c.codigo_cliente,c.id
+  `,[id]);
+  res.json({clientes:resultado.rows,total:resultado.rows.length});
+ }catch(error){res.status(500).json({error:'No se pudieron consultar los clientes con baja permanencia'});}
+});
 
 router.get("/vendedores/:id", async (req, res) => {
   try {
@@ -1061,6 +1096,7 @@ router.get("/vendedores/:id", async (req, res) => {
 });
 
 module.exports = router;
+
 
 
 
