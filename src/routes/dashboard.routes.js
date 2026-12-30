@@ -980,7 +980,7 @@ router.get("/vendedores/:id", async (req, res) => {
         v.id,
         v.visita_valida,
         v.estado_visita,
-        v.gestionada,v.resultado_confirmado,v.confirmado_en,v.confirmado_por,
+        v.gestionada,v.resultado_confirmado,v.confirmado_en,v.confirmado_por,v.compra_confirmada,
         v.minimo_configurado_segundos,
         v.permanencia_computable_segundos,
         c.id AS cliente_id,
@@ -1109,5 +1109,6 @@ router.get("/vendedores/:id", async (req, res) => {
 });
 
 module.exports = router;
+
 
 
