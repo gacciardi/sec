@@ -1,3 +1,4 @@
+const {RESUMEN_DIA_DASHBOARD_SQL}=require('../services/cobertura-dashboard');
 const validezVisitasSEC=require('../services/visitas-validez');
 const agendaExcepcionalSEC=require('../services/sec-agenda-excepcional');
 const express = require("express");
@@ -12,59 +13,16 @@ console.log("RUTA COBERTURA CARGADA");
 router.get("/hoy", async (req, res) => {
   try {
     const result = await db.query(`
-      WITH clientes_programados AS (
-        SELECT DISTINCT
-          asig.cliente_id AS id
-        FROM clientes_asignaciones asig
-        INNER JOIN clientes c
-          ON c.id = asig.cliente_id
-        INNER JOIN frecuencias f
-          ON f.id = asig.frecuencia_id
-        INNER JOIN modalidades_atencion ma
-          ON ma.codigo = asig.modalidad
-         AND ma.activo = true
-         AND ma.enviar_apk = true
-        LEFT JOIN rutas r
-          ON r.id = asig.ruta_id
-         AND r.activo = true
-        WHERE asig.activo = true
-          AND c.deleted_at IS NULL
-          AND c.activo = true
-
-          -- Cobertura física:
-          -- incluye rutas PRESENCIALES y asignaciones directas sin ruta.
-          -- excluye TELEVENTAS.
-          AND (
-            asig.ruta_id IS NULL
-            OR r.tipo_atencion = 'PRESENCIAL'
-          )
-
-          AND (
-            (EXTRACT(ISODOW FROM public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,(COALESCE((SELECT rr.vendedor_reemplazo_id FROM public.reemplazos_ruta rr WHERE rr.ruta_id=r.id AND rr.activo AND CURRENT_DATE BETWEEN rr.fecha_desde AND rr.fecha_hasta ORDER BY rr.created_at DESC LIMIT 1),r.vendedor_id,asig.vendedor_id))::uuid,(asig.ruta_id)::uuid)) = 1 AND f.lunes = true) OR
-            (EXTRACT(ISODOW FROM public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,(COALESCE((SELECT rr.vendedor_reemplazo_id FROM public.reemplazos_ruta rr WHERE rr.ruta_id=r.id AND rr.activo AND CURRENT_DATE BETWEEN rr.fecha_desde AND rr.fecha_hasta ORDER BY rr.created_at DESC LIMIT 1),r.vendedor_id,asig.vendedor_id))::uuid,(asig.ruta_id)::uuid)) = 2 AND f.martes = true) OR
-            (EXTRACT(ISODOW FROM public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,(COALESCE((SELECT rr.vendedor_reemplazo_id FROM public.reemplazos_ruta rr WHERE rr.ruta_id=r.id AND rr.activo AND CURRENT_DATE BETWEEN rr.fecha_desde AND rr.fecha_hasta ORDER BY rr.created_at DESC LIMIT 1),r.vendedor_id,asig.vendedor_id))::uuid,(asig.ruta_id)::uuid)) = 3 AND f.miercoles = true) OR
-            (EXTRACT(ISODOW FROM public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,(COALESCE((SELECT rr.vendedor_reemplazo_id FROM public.reemplazos_ruta rr WHERE rr.ruta_id=r.id AND rr.activo AND CURRENT_DATE BETWEEN rr.fecha_desde AND rr.fecha_hasta ORDER BY rr.created_at DESC LIMIT 1),r.vendedor_id,asig.vendedor_id))::uuid,(asig.ruta_id)::uuid)) = 4 AND f.jueves = true) OR
-            (EXTRACT(ISODOW FROM public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,(COALESCE((SELECT rr.vendedor_reemplazo_id FROM public.reemplazos_ruta rr WHERE rr.ruta_id=r.id AND rr.activo AND CURRENT_DATE BETWEEN rr.fecha_desde AND rr.fecha_hasta ORDER BY rr.created_at DESC LIMIT 1),r.vendedor_id,asig.vendedor_id))::uuid,(asig.ruta_id)::uuid)) = 5 AND f.viernes = true) OR
-            (EXTRACT(ISODOW FROM public.sec_fecha_agenda_comercial((CURRENT_DATE)::date,(COALESCE((SELECT rr.vendedor_reemplazo_id FROM public.reemplazos_ruta rr WHERE rr.ruta_id=r.id AND rr.activo AND CURRENT_DATE BETWEEN rr.fecha_desde AND rr.fecha_hasta ORDER BY rr.created_at DESC LIMIT 1),r.vendedor_id,asig.vendedor_id))::uuid,(asig.ruta_id)::uuid)) = 6 AND f.sabado = true)
-          )
-      ),
-
-      visitas_hoy AS (
-        SELECT cliente_id,bool_or(estado_visita='CERRADO') AND NOT bool_or(visita_valida) AS cerrado
-        FROM public.sec_visitas_gestionadas
-        WHERE fecha = CURRENT_DATE GROUP BY cliente_id
-      )
-
-      SELECT
-        CURRENT_DATE AS fecha,
-        (SELECT COUNT(*) FROM clientes_programados) AS programados,
-        (
-          SELECT COUNT(*)
-          FROM clientes_programados cp
-          INNER JOIN visitas_hoy vh
-            ON vh.cliente_id = cp.id
-        ) AS visitados,
-        (SELECT COUNT(*) FROM clientes_programados cp JOIN visitas_hoy vh ON vh.cliente_id=cp.id WHERE vh.cerrado) AS cerrados
+      ${RESUMEN_DIA_DASHBOARD_SQL}
+      SELECT CURRENT_DATE AS fecha,
+        COALESCE(SUM(p.programados),0) AS programados,
+        COALESCE(SUM(v.visitados),0) AS visitados,
+        COALESCE(SUM(v.cerrados),0) AS cerrados
+      FROM usuarios u
+      LEFT JOIN programados p ON p.vendedor_id=u.id
+      LEFT JOIN visitados v ON v.vendedor_id=u.id
+      WHERE UPPER(TRIM(u.rol)) IN ('VENDEDOR','TRADE_MARKETING')
+        AND u.deleted_at IS NULL AND u.activo=true
     `);
 
     const datos = result.rows[0];
