@@ -91,16 +91,7 @@ app.get("/canales-directo", (req, res) => {
   res.send("CANALES DIRECTO OK");
 });
 
-app.get("/canales", async (req, res) => {
-  const result = await db.query(`
-    SELECT id, nombre, permanencia_minima, activo
-    FROM canales
-    WHERE deleted_at IS NULL
-    ORDER BY nombre
-  `);
-
-  res.json(result.rows);
-});
+app.use("/canales", canalesRoutes);
 
 app.use("/frecuencias", frecuenciasRoutes);
 app.use("/clientes", clientesRoutes);
@@ -151,6 +142,7 @@ app.listen(PORT, () => {
     }
   }, 5 * 60 * 1000);
 });
+
 
 
 
