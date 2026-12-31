@@ -101,6 +101,7 @@ module.exports=function(db,actor,options={}){
  r.post('/safe/repuestos',wrap(repuesto));r.put('/safe/repuestos/:id',wrap(repuesto));
  r.post('/safe/movimientos',wrap(async(q,s)=>{const b=q.body||{},id=S.id(b.id),e=eid(q),rid=S.id(b.repuesto_id),n=S.cantidad(b.cantidad),ref=S.texto(b.referencia,250,true);if(!['ENTRADA','SALIDA'].includes(b.tipo))throw S.fail('Elegí entrada o salida');s.json(await S.tx(db,async c=>{await c.query('SELECT id FROM safe_logistica.repuestos WHERE empresa_id=$1 AND id=$2 FOR UPDATE',[e,rid]);const prev=await c.query('SELECT * FROM safe_logistica.movimientos WHERE id=$1',[id]);if(prev.rowCount){const p=prev.rows[0];if(p.empresa_id!==e||p.repuesto_id!==rid||p.tipo!==b.tipo||p.cantidad!==n||p.referencia!==ref)throw S.fail('Identificador de movimiento ya utilizado',409);return {ok:true,repetido:true};}const x=await c.query('UPDATE safe_logistica.repuestos SET stock=stock+$3 WHERE empresa_id=$1 AND id=$2 AND activo AND stock+$3>=reservado RETURNING id',[e,rid,b.tipo==='ENTRADA'?n:-n]);if(!x.rowCount)throw S.fail('Stock disponible insuficiente o repuesto no activo',409);await c.query('INSERT INTO safe_logistica.movimientos(id,empresa_id,repuesto_id,tipo,cantidad,referencia,actor_id) VALUES($1,$2,$3,$4,$5,$6,$7)',[id,e,rid,b.tipo,n,ref,aid(q)]);return {ok:true};}));}));
  r.get('/safe/movimientos',wrap(async(q,s)=>s.json((await db.query('SELECT m.id,m.tipo,m.cantidad,m.referencia,m.fecha,r.pieza FROM safe_logistica.movimientos m JOIN safe_logistica.repuestos r ON r.empresa_id=m.empresa_id AND r.id=m.repuesto_id WHERE m.empresa_id=$1 ORDER BY m.fecha DESC LIMIT 500',[eid(q)])).rows)));
+ r.get('/safe/unidades/exportar-excel',wrap(async(q,s)=>{if(q.safe.area!=='WAREHOUSE')throw S.fail('Esta función pertenece a Warehouse',403);const archivo=await require('../services/safe-unidades-excel').exportar(db,eid(q));s.set({'Cache-Control':'no-store, private','Access-Control-Expose-Headers':'Content-Disposition'}).attachment(archivo.nombre).send(archivo.contenido);}));
  r.get('/safe/unidades',wrap(async(q,s)=>s.json((await db.query('SELECT * FROM safe_logistica.unidades WHERE empresa_id=$1 ORDER BY vin',[eid(q)])).rows)));
  r.post('/safe/unidades',wrap(async(q,s)=>{const b=q.body||{},vin=S.texto(b.vin,40,true).toUpperCase();if(!/^[A-Z0-9-]{6,40}$/.test(vin))throw S.fail('Revisá el chasis/VIN');s.status(201).json(await S.tx(db,async c=>{const out=(await c.query('INSERT INTO safe_logistica.unidades(id,empresa_id,vin,marca,modelo,ubicacion,motor) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING *',[crypto.randomUUID(),eid(q),vin,S.texto(b.marca,100),S.texto(b.modelo,150,true),S.texto(b.ubicacion,150),S.texto(b.motor,100)])).rows[0];await PLAN.dimensiones(c,eid(q),out.id,b);return out;}));}));
  r.get('/safe/flota/cusat',wrap(async(q,s)=>s.json(await cusat.consultarEmpresa(q.safe.dist))));
@@ -132,6 +133,7 @@ module.exports=function(db,actor,options={}){
  r.use('/safe',(e,q,s,n)=>s.status(e.status||500).json({error:e.status?e.message:'No se pudo completar la operación logística. Volvé a intentar.'}));
  return r;
 };
+
 
 
 
